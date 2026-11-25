@@ -69,7 +69,7 @@ fn a_rejected_document_exits_3_and_writes_nothing() {
         ),
         (
             mutated(|d| d["schema_version"] = json!("2.0.0")),
-            "unsupported testgen-input schema_version '2.0.0'; expected 1.x",
+            "unsupported testgen-input schema_version '2.0.0'; accepted: '1.0.0'",
         ),
         (
             mutated(|d| d["surprise"] = json!(1)),
@@ -146,15 +146,8 @@ fn rename_spec(value: &mut Value, from: &str, to: &str) {
 }
 
 #[test]
-fn a_later_minor_is_accepted_and_another_major_is_not() {
-    let minor = mutated(|d| d["schema_version"] = json!("1.7.2"));
-    let done = run(&["generate", "--target", "dart"], &minor);
-    assert_eq!(done.status.code(), Some(0));
-    assert_eq!(
-        done.stdout,
-        run(&["generate", "--target", "dart"], &kernel_input()).stdout
-    );
-    for version in ["0.9.0", "2.0.0", "1.0", "one"] {
+fn a_version_the_schema_does_not_list_exits_3() {
+    for version in ["1.1.0", "1.7.2", "1.0.1", "0.9.0", "2.0.0", "1.0", "one"] {
         let done = run(
             &["generate", "--target", "dart"],
             &mutated(|d| d["schema_version"] = json!(version)),

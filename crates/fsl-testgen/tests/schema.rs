@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! The vendored `testgen-input.v1` schema accepts the golden inputs.
+//! The vendored `testgen-input.v1` schema accepts the golden inputs, and each
+//! reader accepts exactly the versions its vendored schema lists.
 
 mod support;
 
@@ -114,4 +115,110 @@ fn the_schema_rejects_what_it_should() {
     let mut no_kernel = case.document();
     no_kernel["kernel"] = Value::Null;
     assert!(!schema_errors(&validator, &no_kernel).is_empty());
+}
+
+/// Whether `error` rejects `version` as a `schema_version`, rather than for
+/// another reason (`kernel_schema_version` is a different field).
+fn rejects_version(error: &str, version: &str) -> bool {
+    let needle = format!("schema_version '{version}'");
+    error
+        .match_indices(&needle)
+        .any(|(index, _)| !error[..index].ends_with('_'))
+}
+
+/// A reader under test: the result of reading a document that carries the
+/// given `schema_version` where the contract is checked.
+type Reader = dyn Fn(&str) -> Result<(), String>;
+
+/// Each reader accepts exactly the `schema_version`s its vendored schema
+/// lists: the listed versions are accepted, and the next minor, the next
+/// patch and the next major past them are not (ymm-oss/fsl
+/// `docs/design/DESIGN-kernel-contract.md`, "Versioning and compatibility").
+/// The embedded Kernel, walk and test plan are read through a whole document;
+/// the test plan has the identity fields only, enough to reach its version
+/// check.
+#[test]
+fn every_reader_accepts_exactly_the_versions_its_schema_lists() {
+    let golden = cases()
+        .into_iter()
+        .find(|case| case.name == "kernel")
+        .expect("kernel case")
+        .document();
+    let through_document = |pointer: &'static str| {
+        let golden = golden.clone();
+        move |version: &str| {
+            let mut document = golden.clone();
+            *document.pointer_mut(pointer).expect("member") = Value::from(version);
+            fsl_testgen_core::TestgenInput::from_document(&document).map(|_| ())
+        }
+    };
+    let test_plan = |version: &str| {
+        fsl_testgen_core::validate_test_plan_v1(&serde_json::json!({
+            "$schema": "https://fsl.dev/schemas/fslc/kernel/test-plan.v1.schema.json",
+            "schema_version": version,
+        }))
+    };
+    let readers: [(&str, Box<Reader>); 4] = [
+        (
+            "testgen-input.v1.schema.json",
+            Box::new(through_document("/schema_version")),
+        ),
+        (
+            "kernel.v1.schema.json",
+            Box::new(through_document("/kernel/schema_version")),
+        ),
+        (
+            "testgen-trace.v1.schema.json",
+            Box::new(through_document("/walk/schema_version")),
+        ),
+        ("test-plan.v1.schema.json", Box::new(test_plan)),
+    ];
+    for (name, reader) in readers {
+        let subschema = schema(name)["properties"]["schema_version"].clone();
+        let listed = match (subschema.get("const"), subschema.get("enum")) {
+            (Some(single), None) => vec![single.clone()],
+            (None, Some(Value::Array(many))) => many.clone(),
+            _ => panic!("{name}: schema_version must be a const or an enum: {subschema}"),
+        };
+        let listed = listed
+            .iter()
+            .map(|version| version.as_str().expect("listed version").to_owned())
+            .collect::<Vec<_>>();
+        let (major, minor, patch) = listed
+            .iter()
+            .map(|version| {
+                let parts = version
+                    .split('.')
+                    .map(|part| part.parse::<u64>().expect("numeric part"))
+                    .collect::<Vec<_>>();
+                (parts[0], parts[1], parts[2])
+            })
+            .max()
+            .expect("a listed version");
+        assert!(
+            reader("99.0.0").is_err_and(|error| rejects_version(&error, "99.0.0")),
+            "{name}: the probe does not reach the version check"
+        );
+        let validator = jsonschema::validator_for(&subschema).expect("schema_version compiles");
+        let mut candidates = listed.clone();
+        candidates.extend([
+            format!("{major}.{}.0", minor + 1),
+            format!("{major}.{minor}.{}", patch + 1),
+            format!("{}.0.0", major + 1),
+        ]);
+        for version in candidates {
+            let accepted = match reader(&version) {
+                Ok(()) => true,
+                Err(error) => !rejects_version(&error, &version),
+            };
+            let in_schema = validator.is_valid(&Value::from(version.as_str()));
+            assert_eq!(in_schema, listed.contains(&version), "{name}: {version}");
+            assert_eq!(
+                accepted,
+                in_schema,
+                "{name}: {version}: {:?}",
+                reader(&version)
+            );
+        }
+    }
 }

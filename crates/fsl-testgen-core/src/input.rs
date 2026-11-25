@@ -601,6 +601,10 @@ fn name_list(values: &[Value], context: &str) -> Result<Vec<String>, String> {
         .collect()
 }
 
+/// The `schema_version`s `testgen-input.v1.schema.json` lists, all of which
+/// this reader implements.
+const ACCEPTED_SCHEMA_VERSIONS: &[&str] = &[TESTGEN_INPUT_V1_SCHEMA_VERSION];
+
 fn validate_header(root: &Map<String, Value>) -> Result<(), String> {
     validate_closed_object(
         root,
@@ -630,20 +634,18 @@ fn validate_header(root: &Map<String, Value>) -> Result<(), String> {
             "unsupported {ROOT} $schema '{schema}'; expected '{TESTGEN_INPUT_V1_SCHEMA_ID}'"
         ));
     }
-    // Consumers accept the supported major and reject any other.
+    // A reader accepts exactly the versions the schema lists and it
+    // implements (ymm-oss/fsl `docs/design/DESIGN-kernel-contract.md`,
+    // "Versioning and compatibility").
     let version = string_field(root, "schema_version", ROOT)?;
-    let supported_major = TESTGEN_INPUT_V1_SCHEMA_VERSION
-        .split('.')
-        .next()
-        .unwrap_or_default();
-    let mut parts = version.split('.');
-    let well_formed = parts.clone().count() == 3
-        && parts
-            .clone()
-            .all(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()));
-    if !well_formed || parts.next() != Some(supported_major) {
+    if !ACCEPTED_SCHEMA_VERSIONS.contains(&version) {
+        let accepted = ACCEPTED_SCHEMA_VERSIONS
+            .iter()
+            .map(|accepted| format!("'{accepted}'"))
+            .collect::<Vec<_>>()
+            .join(", ");
         return Err(format!(
-            "unsupported {ROOT} schema_version '{version}'; expected {supported_major}.x"
+            "unsupported {ROOT} schema_version '{version}'; accepted: {accepted}"
         ));
     }
     for (key, expected) in [
@@ -994,22 +996,16 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn schema_identity_and_major_are_checked() {
+    fn schema_identity_and_listed_versions_are_checked() {
         assert!(
             rejection(|d| d["$schema"] = json!("https://example.invalid/x")).contains("$schema")
         );
-        assert_eq!(
-            rejection(|d| d["schema_version"] = json!("2.0.0")),
-            "unsupported testgen-input schema_version '2.0.0'; expected 1.x"
-        );
-        assert_eq!(
-            rejection(|d| d["schema_version"] = json!("0.9.0")),
-            "unsupported testgen-input schema_version '0.9.0'; expected 1.x"
-        );
-        assert!(rejection(|d| d["schema_version"] = json!("1")).contains("schema_version"));
-        let mut minor = document();
-        minor["schema_version"] = json!("1.3.0");
-        TestgenInput::from_document(&minor).expect("a later 1.x is accepted");
+        for unlisted in ["2.0.0", "0.9.0", "1.1.0", "1.0.1", "1"] {
+            assert_eq!(
+                rejection(|d| d["schema_version"] = json!(unlisted)),
+                format!("unsupported testgen-input schema_version '{unlisted}'; accepted: '1.0.0'"),
+            );
+        }
         assert!(
             rejection(|d| d["kernel_schema_version"] = json!("2.0.0"))
                 .contains("kernel_schema_version")

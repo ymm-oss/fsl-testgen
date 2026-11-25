@@ -78,7 +78,7 @@ fsl-testgen --version
 |---|---|---|
 | 0 | | generated |
 | 2 | `usage` | bad arguments, or a target that does not exist |
-| 3 | `input` | the document is not JSON, has another major version, or failed a cross-check |
+| 3 | `input` | the document is not JSON, has a `schema_version` this release does not list, or failed a cross-check |
 | 4 | `target` | the target refused the options or the document |
 | 5 | `io` | the input could not be read or the output written |
 | 6 | `plugin` | an external target broke the protocol: it could not be started, exited non-zero, ran out of time, or answered with something `fsl-testgen` refuses |
@@ -87,7 +87,7 @@ fsl-testgen --version
 A failure prints nothing on stdout and one JSON object on one line of stderr:
 
 ```json
-{"result":"error","kind":"input","message":"unsupported testgen-input schema_version '2.0.0'; expected 1.x"}
+{"result":"error","kind":"input","message":"unsupported testgen-input schema_version '2.0.0'; accepted: '1.0.0'"}
 ```
 
 With `-o`, success prints `{"result":"generated","target":…,"spec":…,"output":…}`
@@ -126,10 +126,13 @@ adapter is not wired.
 (`https://fsl.dev/schemas/fslc/kernel/testgen-input.v1.schema.json`, vendored
 in [`schemas/`](schemas/README.md)).
 
-- Any `schema_version` `1.x.y` is accepted; any other major is rejected with
-  exit code 3. A later minor may add optional members only where the schema is
-  declared extensible, so a `1.x` document that carries a member this version
-  does not know at a closed location is rejected rather than half-read.
+- Only the `schema_version`s the vendored schema lists are accepted (`1.0.0`
+  today); any other version, of this major or another, is rejected with exit
+  code 3. This follows the rule in "Versioning and compatibility" of
+  [`docs/design/DESIGN-kernel-contract.md`](https://github.com/ymm-oss/fsl/blob/main/docs/design/DESIGN-kernel-contract.md#versioning-and-compatibility)
+  in ymm-oss/fsl: the schema lists every published minor, and a reader accepts
+  exactly the versions it implements. A document of a later minor waits for a
+  release of `fsl-testgen` that lists it, rather than being half-read.
 - The order of object members is part of the contract: suites print states,
   parameters and scenarios in the order given. The document is parsed with the
   order preserved.
