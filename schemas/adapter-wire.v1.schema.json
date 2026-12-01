@@ -1,0 +1,199 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fsl.dev/schemas/fslc/adapter/adapter-wire.v1.schema.json",
+  "title": "FSL adapter wire protocol v1",
+  "description": "One message of the line protocol between a driver (`fslc drive`, #2095) and a process adapter that puts an implementation behind `reset` / `step` / `observe` (docs/design/DESIGN-adapter-wire.md). Every message is one JSON object on one line. The driver writes requests and the adapter answers each one, except `bye`, with exactly one response, so a response is read against the request it answers: `reply_to_hello`, `reply_to_reset`, `reply_to_step` and `reply_to_observe` are the definitions to validate a response with. `request`, `response`, the `reply_to_*` definitions and the root are the sets of version 1.0.0 and never change: the root accepts any one 1.0.0 message, and within this set the ten message definitions exclude one another. A later minor adds its own definitions and sets (`request_1_1`, ...), exclusive within that minor's set (DESIGN-adapter-wire.md, \"Versioning\"). Every object is closed. Rules that need the session (unique action names in `hello`, state fields and action parameters as `hello` named them, the values' types) are the driver's, not this schema's.",
+  "oneOf": [
+    { "$ref": "#/$defs/request" },
+    { "$ref": "#/$defs/response" }
+  ],
+  "$defs": {
+    "protocol": {
+      "description": "The protocol and its major. A new major is a new name and a new schema file.",
+      "const": "adapter-wire.v1"
+    },
+    "schema_version": {
+      "description": "The minor of the session, carried only by `hello` (DESIGN-kernel-contract.md, \"Versioning and compatibility\"). The driver offers the lowest version the session needs and the adapter answers with the same version or an `error`.",
+      "const": "1.0.0"
+    },
+    "name": {
+      "description": "A public name (state field, action or parameter), spelled as `testgen-input.v1` spells it.",
+      "type": "string",
+      "minLength": 1
+    },
+    "rejection_kind": {
+      "description": "Why the implementation rejected a step, in the conformance outcome-kind vocabulary (every kind but `ok`).",
+      "enum": [
+        "requires_failed",
+        "partial_op",
+        "type_bound",
+        "invariant",
+        "trans",
+        "ensures"
+      ]
+    },
+    "request": {
+      "oneOf": [
+        { "$ref": "#/$defs/hello_request" },
+        { "$ref": "#/$defs/reset_request" },
+        { "$ref": "#/$defs/step_request" },
+        { "$ref": "#/$defs/observe_request" },
+        { "$ref": "#/$defs/bye_request" }
+      ]
+    },
+    "response": {
+      "oneOf": [
+        { "$ref": "#/$defs/hello_response" },
+        { "$ref": "#/$defs/ok_response" },
+        { "$ref": "#/$defs/rejected_response" },
+        { "$ref": "#/$defs/observe_response" },
+        { "$ref": "#/$defs/error_response" }
+      ]
+    },
+    "reply_to_hello": {
+      "oneOf": [
+        { "$ref": "#/$defs/hello_response" },
+        { "$ref": "#/$defs/error_response" }
+      ]
+    },
+    "reply_to_reset": {
+      "oneOf": [
+        { "$ref": "#/$defs/ok_response" },
+        { "$ref": "#/$defs/error_response" }
+      ]
+    },
+    "reply_to_step": {
+      "oneOf": [
+        { "$ref": "#/$defs/ok_response" },
+        { "$ref": "#/$defs/rejected_response" },
+        { "$ref": "#/$defs/error_response" }
+      ]
+    },
+    "reply_to_observe": {
+      "oneOf": [
+        { "$ref": "#/$defs/observe_response" },
+        { "$ref": "#/$defs/error_response" }
+      ]
+    },
+    "hello_request": {
+      "description": "The first request of every adapter process. It names the spec, its public state fields and its public actions with their parameters.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "protocol", "schema_version", "spec", "state", "actions"],
+      "properties": {
+        "type": { "const": "hello" },
+        "protocol": { "$ref": "#/$defs/protocol" },
+        "schema_version": { "$ref": "#/$defs/schema_version" },
+        "spec": {
+          "description": "The spec name, an ASCII identifier as in `testgen-input.v1`.",
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])"
+        },
+        "state": {
+          "description": "Every public state field. An `observe` response names exactly these.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/name" }
+        },
+        "actions": {
+          "description": "Every public action the session may step, with its parameter names.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "params"],
+            "properties": {
+              "name": { "$ref": "#/$defs/name" },
+              "params": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": { "$ref": "#/$defs/name" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "hello_response": {
+      "description": "The adapter speaks this protocol at this version.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "protocol", "schema_version"],
+      "properties": {
+        "type": { "const": "hello" },
+        "protocol": { "$ref": "#/$defs/protocol" },
+        "schema_version": { "$ref": "#/$defs/schema_version" }
+      }
+    },
+    "reset_request": {
+      "description": "Put the implementation in the spec's initial state. Answered by `ok_response` or `error_response`.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": { "type": { "const": "reset" } }
+    },
+    "step_request": {
+      "description": "Drive one public action. `params` names exactly the action's parameters; values use the representation of DESIGN-adapter-wire.md, \"Values\".",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "action", "params"],
+      "properties": {
+        "type": { "const": "step" },
+        "action": { "$ref": "#/$defs/name" },
+        "params": { "type": "object" }
+      }
+    },
+    "observe_request": {
+      "description": "Report the implementation's state, projected onto the spec's public state.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": { "type": { "const": "observe" } }
+    },
+    "bye_request": {
+      "description": "End of the session. It has no response: the adapter writes nothing more and exits with status 0.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": { "type": { "const": "bye" } }
+    },
+    "ok_response": {
+      "description": "`reset` done, or the implementation accepted the `step`.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ok"],
+      "properties": { "ok": { "const": true } }
+    },
+    "rejected_response": {
+      "description": "The implementation rejected the `step` and did not change its state. `kind`, when present, says why.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ok"],
+      "properties": {
+        "ok": { "const": false },
+        "kind": { "$ref": "#/$defs/rejection_kind" }
+      }
+    },
+    "observe_response": {
+      "description": "The observed state. It names every field `hello` listed and no other; values use the representation of DESIGN-adapter-wire.md, \"Values\".",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state"],
+      "properties": { "state": { "type": "object" } }
+    },
+    "error_response": {
+      "description": "The adapter could not carry out the request (an exception in the implementation, an action it does not know). Valid in answer to any request; after `hello` it is the adapter's failure, not a rejection.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["error"],
+      "properties": {
+        "error": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["message"],
+          "properties": { "message": { "type": "string" } }
+        }
+      }
+    }
+  }
+}

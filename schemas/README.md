@@ -18,6 +18,18 @@ They are byte-for-byte copies of `schemas/fslc/kernel/` in
 `fslc testgen-input`). Do not edit them here; copy them again when the
 contract gets a new minor version.
 
+`adapter-wire.v1.schema.json`
+(`https://fsl.dev/schemas/fslc/adapter/adapter-wire.v1.schema.json`) is the
+line protocol between `fslc drive` and a process adapter, which the wire host
+speaks ([docs/WIRE-HOST.md](../docs/WIRE-HOST.md)). It is a byte-for-byte copy
+of `schemas/fslc/adapter/adapter-wire.v1.schema.json` in ymm-oss/fsl at commit
+`fbfc63e7383ff9015e14372f82ffbcf0484be349`. That commit is a local one and is
+not on ymm-oss/fsl: once `fslc drive` (ymm-oss/fsl#2095, #2096) is merged
+there, this line names the merge commit instead. `fsl-testgen` does not read
+the schema at run time; `crates/fsl-testgen/tests/wire_host.rs` checks every
+response of the generated host against it and, given an fsl checkout, that
+the copy is still fsl's.
+
 The tests validate every golden input against `testgen-input.v1.schema.json`.
 `fsl-testgen` itself does not load the schemas at run time: it reads a document
 through the cross-checks in `fsl-testgen-core`, which are stricter than the
