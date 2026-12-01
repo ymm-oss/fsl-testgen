@@ -7,18 +7,25 @@ answer; `observe` returns what the last step asked for.
 """
 
 import math
+import os
+import subprocess
+import sys
 
 print("printed while the adapter is imported")
 
 
 class Loose:
     created = 0
+    fail_reset = False
 
     def __init__(self):
         Loose.created += 1
         self.observation = {"count": 0, "mode": "Open"}
 
     def reset(self):
+        if Loose.fail_reset:
+            Loose.fail_reset = False
+            raise RuntimeError("reset failed")
         self.observation = {"count": 0, "mode": "Open"}
 
     def step(self, action, params):
@@ -37,6 +44,15 @@ class Loose:
             return {"ok": False, "kind": params["kind"]}
         if action == "reject_without_kind":
             return {"ok": False}
+        if action == "write_fd_1":
+            os.write(1, b"written to file descriptor 1\n")
+            return None
+        if action == "child_process":
+            subprocess.run([sys.executable, "-c", "print('printed by a child process')"], check=True)
+            return None
+        if action == "fail_next_reset":
+            Loose.fail_reset = True
+            return None
         if action == "count_instances":
             self.observation = {"count": Loose.created, "mode": "Open"}
             return None

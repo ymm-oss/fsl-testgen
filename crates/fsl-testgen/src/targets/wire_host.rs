@@ -54,13 +54,16 @@ What the in-language contract leaves open, the host fills in:
 - observe: the dict is sent as it is. The host adds no state field and drops
   none; drive reports a missing or an extra one as protocol_violation.
 - An exception raised by Adapter, or an observation that is not JSON with
-  string keys, is answered with an error. Anything Adapter prints goes to
-  stderr, never to the wire.
+  string keys, is answered with an error. Anything Adapter writes to stdout
+  goes to stderr instead, never to the wire: print(), os.write(1, ...) and the
+  output of a child process alike.
 - hello: the host refuses a session at another protocol version, for another
   spec, or for a spec whose state fields or actions are not the ones this file
-  was generated for. Regenerate the suite and the host together.
+  was generated for. Regenerate the suite and the host together. Every other
+  request before a successful hello is answered with an error.
 """
 import json
+import os
 import sys
 
 PROTOCOL = 'adapter-wire.v1'
@@ -70,9 +73,11 @@ SPEC = __SPEC__
 STATE = __STATE__
 ACTIONS = __ACTIONS__
 
-# The wire is this process's stdout. Whatever the adapter prints, from the
-# import on, goes to stderr instead.
-WIRE = sys.stdout
+# The wire is a copy of this process's stdout. File descriptor 1 itself, and
+# with it sys.stdout and the stdout a child process inherits, is pointed at
+# stderr before the adapter is imported, so nothing it writes reaches the wire.
+WIRE = os.fdopen(os.dup(1), 'w', encoding='utf-8', newline='\n')
+os.dup2(2, 1)
 sys.stdout = sys.stderr
 
 try:
@@ -108,6 +113,9 @@ def hello(request):
     if request.get('spec') != SPEC:
         return error_response(
             f"this host was generated for the spec {SPEC}, not {request.get('spec')}")
+    names = [action['name'] for action in request.get('actions') or []]
+    if len(names) != len(set(names)):
+        return error_response('hello names an action twice')
     state = sorted(request.get('state') or [])
     actions = {action['name']: sorted(action['params']) for action in request.get('actions') or []}
     if state != sorted(STATE) or actions != {name: sorted(params) for name, params in ACTIONS.items()}:
@@ -141,14 +149,20 @@ def check_keys(value, path):
 
 class Session:
     def __init__(self):
+        self.greeted = False
         self.adapter = None
 
     def answer(self, request):
         kind = request.get('type')
         if kind == 'hello':
-            return hello(request)
+            self.greeted, self.adapter = False, None
+            response = hello(request)
+            self.greeted = 'type' in response
+            return response
         if IMPORT_ERROR is not None:
             raise Refusal(IMPORT_ERROR)
+        if not self.greeted:
+            raise Refusal(f'{kind} before a successful hello')
         if kind == 'reset':
             self.adapter = None
             adapter = Adapter()

@@ -45,21 +45,48 @@ it stays") prescribes. Where the result can err, it errs toward failure:
   JSON cannot write (a `set`, `NaN`) is an `error` too. After an error drive
   ends the case and starts the next one with `reset`.
 - **A new `Adapter` for every `reset`**, as every generated test makes its
-  own through the `adapter` fixture.
-- **The wire is stdout alone.** What the adapter prints, from its import on,
-  goes to stderr.
+  own through the `adapter` fixture. A `reset` that fails leaves no adapter:
+  until a `reset` succeeds, `step` and `observe` are answered with an error.
+- **The wire is a copy of stdout.** Before the adapter is imported, the host
+  keeps a duplicate of file descriptor 1 for the wire and points descriptor 1
+  at stderr. What the adapter writes to stdout, with `print()`, with
+  `os.write(1, …)` or from a child process it starts, goes to stderr. (The
+  descriptor calls exist on Windows too; this repository's tests run on
+  Linux.)
 
 `hello` is answered with an `error`, which drive reports as
 `adapter_unavailable` (exit 2), when the session is not one the host was
 generated for: another `protocol` or `schema_version` (the host implements
-`adapter-wire.v1` `1.0.0`), another spec name, or other state fields, actions
-or parameters than the document had (their order does not matter). It is also
-answered with an `error` when `Adapter` cannot be imported from
-`test_conformance.py`.
+`adapter-wire.v1` `1.0.0`), another spec name, other state fields, actions
+or parameters than the document had (their order does not matter), or an
+action named twice. It is also answered with an `error` when `Adapter` cannot
+be imported from `test_conformance.py`. Until a `hello` has succeeded, every
+other request is answered with an error, and a refused `hello` ends the
+session that came before it.
 
 The host needs what the suite needs: Python 3 and pytest (the suite imports
 it). It is started in the directory of `test_conformance.py` or anywhere else,
-since Python finds the suite next to the script.
+since Python puts the script's directory first on the module path. Options
+that keep that directory off the path break the import, and the host then
+refuses `hello`: `python -I`, `python -P` and the environment variable
+`PYTHONSAFEPATH`.
+
+## Where the suite and the wire judge a value differently
+
+The suite compares observations with Python's `==`; drive decodes the JSON
+the host writes against the spec's types. The same `observe()` can therefore
+pass one and fail the other:
+
+| `observe()` returns, for | The suite | `fslc drive` through the host |
+|---|---|---|
+| an `Int` field, `True` | equal to `1`: passes | JSON `true` is not an integer: `observation_ill_typed` |
+| an `Int` field, `1.0` | equal to `1`: passes | JSON `1.0` has a fraction: `observation_ill_typed` |
+| a `Seq` or `Set` field, a tuple `(1, 2)` | not equal to `[1, 2]`: fails | a JSON array: passes |
+| a `Map` field, a dict with `int` keys | not equal to the expected string keys: fails | refused by the host with an `error` |
+
+Return the representation the suite's `Adapter` docstring describes (`int`
+for integers, `bool` for `Bool`, lists for `Seq` and `Set`, string keys for a
+`Map`) and the suite and the wire agree.
 
 ## Which targets have a host
 

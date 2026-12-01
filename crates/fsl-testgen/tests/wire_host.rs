@@ -383,6 +383,13 @@ fn the_host_completes_what_the_language_contract_leaves_open() {
         requests.extend([step("observe", json!({ "as": shape })), bare("observe")]);
         expected.extend([json!({"ok": true}), json!({ "state": state })]);
     }
+    // What the adapter writes to stdout below Python (a raw write to file
+    // descriptor 1, a child process) reaches stderr, not the wire: `session`
+    // finds one valid response per request and nothing else.
+    for action in ["write_fd_1", "child_process"] {
+        requests.push(step(action, json!({})));
+        expected.push(json!({"ok": true}));
+    }
     // Every reset starts from a new Adapter, as every generated test does.
     requests.extend([
         bare("reset"),
@@ -437,22 +444,127 @@ fn the_host_completes_what_the_language_contract_leaves_open() {
         }
     }
 
-    // What the adapter printed (at import and in every step) reached
-    // stderr, not the wire: `session` read only valid responses.
+    // What the adapter wrote to stdout (at import, in every step, through
+    // file descriptor 1 and from a child process) reached stderr, and the
+    // wire carries the responses alone.
     let output = host(
         &directory,
         &[
             hello_request(),
             bare("reset"),
             step("returns_none", json!({})),
+            step("write_fd_1", json!({})),
+            step("child_process", json!({})),
         ],
     );
     let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(
-        stderr.contains("printed while the adapter is imported"),
-        "{stderr}"
+    for text in [
+        "printed while the adapter is imported",
+        "printed by step returns_none",
+        "written to file descriptor 1",
+        "printed by a child process",
+    ] {
+        assert!(stderr.contains(text), "{text}: {stderr}");
+    }
+    let stdout = String::from_utf8(output.stdout).expect("UTF-8");
+    assert_eq!(
+        stdout,
+        "{\"type\": \"hello\", \"protocol\": \"adapter-wire.v1\", \"schema_version\": \"1.0.0\"}\n\
+         {\"ok\": true}\n{\"ok\": true}\n{\"ok\": true}\n{\"ok\": true}\n"
     );
-    assert!(stderr.contains("printed by step returns_none"), "{stderr}");
+}
+
+/// A reset that fails leaves no adapter behind: the steps and observations
+/// that follow are refused until a reset succeeds, never answered by the
+/// adapter of the case before.
+#[test]
+fn a_failed_reset_leaves_no_adapter() {
+    let directory = generate(&counter_input(), &[]);
+    bind(&directory, "loose", "Loose");
+    let responses = session(
+        &directory,
+        &[
+            hello_request(),
+            bare("reset"),
+            step("fail_next_reset", json!({})),
+            bare("reset"),
+            bare("observe"),
+            step("returns_none", json!({})),
+            bare("reset"),
+            bare("observe"),
+            bare("bye"),
+        ],
+    );
+    assert_eq!(
+        responses[..3],
+        [hello_response(), json!({"ok": true}), json!({"ok": true})]
+    );
+    assert_eq!(error_message(&responses[3]), "RuntimeError: reset failed");
+    assert_eq!(
+        error_message(&responses[4]),
+        "observe before a successful reset"
+    );
+    assert_eq!(
+        error_message(&responses[5]),
+        "step before a successful reset"
+    );
+    assert_eq!(
+        responses[6..],
+        [
+            json!({"ok": true}),
+            json!({"state": {"count": 0, "mode": "Open"}})
+        ]
+    );
+}
+
+/// Nothing but `hello` is answered before a successful `hello`, and a
+/// refused `hello` leaves the session where it was before the first one.
+#[test]
+fn nothing_runs_before_a_successful_hello() {
+    let directory = generate(&counter_input(), &[]);
+    bind(&directory, "counter", "Correct");
+    let mut other_spec = hello_request();
+    other_spec["spec"] = json!("Toggle");
+    let responses = session(
+        &directory,
+        &[
+            bare("reset"),
+            step("add", json!({"n": 1})),
+            bare("observe"),
+            hello_request(),
+            bare("reset"),
+            other_spec,
+            bare("observe"),
+            step("add", json!({"n": 1})),
+            hello_request(),
+            bare("reset"),
+            bare("observe"),
+        ],
+    );
+    for (index, kind) in [(0, "reset"), (1, "step"), (2, "observe")] {
+        assert_eq!(
+            error_message(&responses[index]),
+            format!("{kind} before a successful hello")
+        );
+    }
+    assert_eq!(responses[3..5], [hello_response(), json!({"ok": true})]);
+    assert!(error_message(&responses[5]).starts_with("this host was generated for the spec"));
+    assert_eq!(
+        error_message(&responses[6]),
+        "observe before a successful hello"
+    );
+    assert_eq!(
+        error_message(&responses[7]),
+        "step before a successful hello"
+    );
+    assert_eq!(
+        responses[8..],
+        [
+            hello_response(),
+            json!({"ok": true}),
+            json!({"state": {"count": 0, "mode": "Open"}})
+        ]
+    );
 }
 
 /// The session ends at `bye`, and at the end of stdin, with status 0 and
@@ -500,6 +612,11 @@ fn the_host_refuses_another_session() {
         .as_array_mut()
         .expect("actions")
         .pop();
+    let mut twice = hello_request();
+    twice["actions"]
+        .as_array_mut()
+        .expect("actions")
+        .push(json!({"name": "add", "params": ["n"]}));
     let mut reordered = hello_request();
     reordered["state"] = json!(["mode", "count"]);
     reordered["actions"]
@@ -531,6 +648,7 @@ fn the_host_refuses_another_session() {
             fewer_actions,
             "the spec Counter has other state fields or actions",
         ),
+        (twice, "hello names an action twice"),
     ] {
         let responses = session(&directory, &[request]);
         assert!(
