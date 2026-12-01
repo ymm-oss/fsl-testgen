@@ -16,21 +16,8 @@ mod support;
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
-use support::{cases, run, scratch};
-
-struct Run {
-    code: i32,
-    passed: BTreeSet<String>,
-    failed: BTreeSet<String>,
-    skipped: usize,
-    text: String,
-}
-
-fn python() -> String {
-    std::env::var("FSL_TESTGEN_PYTHON").unwrap_or_else(|_| "python3".to_owned())
-}
+use support::{PytestRun, cases, pytest, run, scratch};
 
 fn implementations() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/pytest_run")
@@ -38,7 +25,7 @@ fn implementations() -> PathBuf {
 
 /// Generate the suite of `case`, bind `Adapter` to `adapter` (a
 /// `module.Class` of `tests/pytest_run`) when one is given, and run pytest.
-fn run_suite(case: &str, flags: &[&str], adapter: Option<&str>) -> Run {
+fn run_suite(case: &str, flags: &[&str], adapter: Option<&str>) -> PytestRun {
     let golden = cases()
         .into_iter()
         .find(|golden| golden.name == case)
@@ -60,56 +47,7 @@ fn run_suite(case: &str, flags: &[&str], adapter: Option<&str>) -> Run {
         suite.push_str(&format!("\n\nfrom {module} import {class} as Adapter\n"));
     }
     std::fs::write(directory.join("test_conformance.py"), suite).expect("write the suite");
-    let output = Command::new(python())
-        .args([
-            "-m",
-            "pytest",
-            "-rA",
-            "--tb=short",
-            "--color=no",
-            "-p",
-            "no:cacheprovider",
-            "test_conformance.py",
-        ])
-        .env("PYTHONDONTWRITEBYTECODE", "1")
-        .env_remove("PYTEST_ADDOPTS")
-        .current_dir(&directory)
-        .output()
-        .unwrap_or_else(|error| panic!("cannot run {} -m pytest: {error}", python()));
-    let text = format!(
-        "{}{}",
-        String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr)
-    );
-    assert!(
-        !text.contains("No module named pytest"),
-        "pytest is required to run this test: {} -m pip install pytest",
-        python()
-    );
-    let named = |outcome: &str| {
-        text.lines()
-            .filter_map(|line| line.strip_prefix(outcome))
-            .filter_map(|line| line.trim().strip_prefix("test_conformance.py::"))
-            .map(|line| line.split(" - ").next().unwrap_or(line).to_owned())
-            .collect::<BTreeSet<_>>()
-    };
-    Run {
-        code: output.status.code().expect("pytest exit code"),
-        passed: named("PASSED"),
-        failed: named("FAILED"),
-        skipped: text
-            .lines()
-            .filter(|line| line.starts_with("SKIPPED"))
-            .map(|line| {
-                // `SKIPPED [N] file:line: reason`
-                line.split(['[', ']'])
-                    .nth(1)
-                    .and_then(|count| count.parse::<usize>().ok())
-                    .expect("skip count")
-            })
-            .sum(),
-        text,
-    }
+    pytest(&directory)
 }
 
 fn names(tests: &[&str]) -> BTreeSet<String> {

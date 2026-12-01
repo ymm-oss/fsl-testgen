@@ -36,7 +36,7 @@ use crate::plugin_check;
 use crate::plugin_host::{self, DEFAULT_TIMEOUT, Plugin};
 use crate::targets::{builtin_target, builtin_targets};
 
-pub const USAGE: &str = "usage: fsl-testgen generate --target TARGET [--input FILE] [-o FILE | --out-dir DIR] [--allow-unwired] [--spec-path PATH] [--plugin-timeout SECONDS]\n       fsl-testgen targets\n       fsl-testgen plugin-check [--timeout SECONDS] COMMAND [ARGUMENT...]\n       fsl-testgen --version";
+pub const USAGE: &str = "usage: fsl-testgen generate --target TARGET [--input FILE] [-o FILE | --out-dir DIR] [--allow-unwired] [--wire-host] [--spec-path PATH] [--plugin-timeout SECONDS]\n       fsl-testgen targets\n       fsl-testgen plugin-check [--timeout SECONDS] COMMAND [ARGUMENT...]\n       fsl-testgen --version";
 
 /// Why a run ended without generating.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -121,6 +121,7 @@ struct GenerateArguments {
     spec_path: Option<PathBuf>,
     plugin_timeout: Option<Duration>,
     allow_unwired: bool,
+    wire_host: bool,
 }
 
 fn set<T>(slot: &mut Option<T>, flag: &str, value: Option<T>) -> Result<(), Failure> {
@@ -167,6 +168,7 @@ fn parse_generate(arguments: &[String]) -> Result<GenerateArguments, Failure> {
                 seconds("--plugin-timeout", rest.next())?,
             )?,
             "--allow-unwired" => parsed.allow_unwired = true,
+            "--wire-host" => parsed.wire_host = true,
             other => return Err(usage(format!("unknown argument '{other}'\n{USAGE}"))),
         }
     }
@@ -175,6 +177,11 @@ fn parse_generate(arguments: &[String]) -> Result<GenerateArguments, Failure> {
     }
     if parsed.output.is_some() && parsed.out_dir.is_some() {
         return Err(usage("-o and --out-dir cannot be given together"));
+    }
+    if parsed.wire_host && parsed.out_dir.is_none() {
+        return Err(usage(
+            "--wire-host writes the host as a second file: use --out-dir DIR",
+        ));
     }
     Ok(parsed)
 }
@@ -252,6 +259,13 @@ fn generate(
     let arguments = parse_generate(arguments)?;
     let target_name = arguments.target.as_deref().unwrap_or_default();
     let selected = select(target_name, &Environment::current()?)?;
+    if arguments.wire_host && matches!(selected, Selected::External(_)) {
+        // Plugin protocol 1 has no such option, and it is not extended for
+        // one: a plugin that has a host returns it as one more file.
+        return Err(usage(format!(
+            "--wire-host is for built-in targets; the external target '{target_name}' returns a host, if it has one, as one of its files"
+        )));
+    }
 
     // The document is checked before any target, built in or external, runs.
     let text = read_input(arguments.input.as_deref(), stdin)?;
@@ -270,12 +284,20 @@ fn generate(
     };
     let mut notes: Vec<Diagnostic> = Vec::new();
     let (files, broken) = match &selected {
-        Selected::Builtin(target) => (
-            target
+        Selected::Builtin(target) => {
+            let mut files = target
                 .generate(&input, &options)
-                .map_err(|error| failure(FailureKind::Target, error))?,
-            FailureKind::Target,
-        ),
+                .map_err(|error| failure(FailureKind::Target, error))?;
+            if arguments.wire_host {
+                files.push(target.wire_host(&input).ok_or_else(|| {
+                    failure(
+                        FailureKind::Target,
+                        format!("target '{target_name}' has no wire host (docs/WIRE-HOST.md)"),
+                    )
+                })?);
+            }
+            (files, FailureKind::Target)
+        }
         Selected::External(plugin) => {
             let timeout = arguments
                 .plugin_timeout

@@ -132,6 +132,13 @@ replaced.
 
 In every one of these cases nothing is written.
 
+A plugin can also put its suite's adapter on `adapter-wire.v1`, for
+`fslc drive`, by returning a host as one more file, as the built-in `pytest`
+target does with `--wire-host` ([WIRE-HOST.md](WIRE-HOST.md)). Protocol 1 has
+no option for it, and `--wire-host` is refused for an external target
+(exit code 2); a plugin decides on its own whether to return a host (for
+example by an argument in its `command`).
+
 ### Time limit
 
 A plugin has 60 seconds. `timeout_seconds` in the configuration changes that

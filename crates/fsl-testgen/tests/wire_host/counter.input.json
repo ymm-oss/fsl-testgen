@@ -1,0 +1,1935 @@
+{
+  "$schema": "https://fsl.dev/schemas/fslc/kernel/testgen-input.v1.schema.json",
+  "schema_version": "1.0.0",
+  "kernel_schema_version": "1.0.0",
+  "result": "testgen_input",
+  "fslc_version": "5.3.0",
+  "spec": "Counter",
+  "source": {
+    "name": "counter.fsl",
+    "digest": "sha256:33087358aecdb061c55bbcf5f79d4ebbf2c7d8f2b4baa3c5eb579b5d8c58ae76"
+  },
+  "dialect": "kernel",
+  "gate": {
+    "depth": 8,
+    "deadlock": "warn",
+    "strict": false
+  },
+  "state": [
+    "count",
+    "mode"
+  ],
+  "actions": [
+    {
+      "name": "add",
+      "params": [
+        "n"
+      ]
+    },
+    {
+      "name": "close",
+      "params": []
+    },
+    {
+      "name": "reopen",
+      "params": []
+    }
+  ],
+  "scenarios": [
+    {
+      "steps": [
+        {
+          "action": "add",
+          "params": {
+            "n": 1
+          }
+        }
+      ],
+      "initial_state": {
+        "count": 0,
+        "mode": "Open"
+      },
+      "expected_states": [
+        {
+          "count": 1,
+          "mode": "Open"
+        }
+      ],
+      "name": "cover_add",
+      "kind": "action_coverage",
+      "action": "add"
+    },
+    {
+      "steps": [
+        {
+          "action": "close",
+          "params": {}
+        }
+      ],
+      "initial_state": {
+        "count": 0,
+        "mode": "Open"
+      },
+      "expected_states": [
+        {
+          "count": 0,
+          "mode": "Closed"
+        }
+      ],
+      "name": "cover_close",
+      "kind": "action_coverage",
+      "action": "close"
+    },
+    {
+      "steps": [
+        {
+          "action": "close",
+          "params": {}
+        },
+        {
+          "action": "reopen",
+          "params": {}
+        }
+      ],
+      "initial_state": {
+        "count": 0,
+        "mode": "Open"
+      },
+      "expected_states": [
+        {
+          "count": 0,
+          "mode": "Closed"
+        },
+        {
+          "count": 0,
+          "mode": "Open"
+        }
+      ],
+      "name": "cover_reopen",
+      "kind": "action_coverage",
+      "action": "reopen"
+    }
+  ],
+  "walk": {
+    "$schema": "https://fsl.dev/schemas/fslc/kernel/testgen-trace.v1.schema.json",
+    "schema_version": "1.0.0",
+    "kernel_schema_version": "1.0.0",
+    "result": "testgen_trace",
+    "spec": "Counter",
+    "initial": {
+      "count": 0,
+      "mode": "Open"
+    },
+    "steps": [
+      {
+        "action": "add",
+        "params": {
+          "n": 2
+        },
+        "expected": {
+          "count": 2,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "close",
+        "params": {},
+        "expected": {
+          "count": 2,
+          "mode": "Closed"
+        }
+      },
+      {
+        "action": "reopen",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "add",
+        "params": {
+          "n": 2
+        },
+        "expected": {
+          "count": 2,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "close",
+        "params": {},
+        "expected": {
+          "count": 2,
+          "mode": "Closed"
+        }
+      },
+      {
+        "action": "reopen",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "add",
+        "params": {
+          "n": 2
+        },
+        "expected": {
+          "count": 2,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "close",
+        "params": {},
+        "expected": {
+          "count": 2,
+          "mode": "Closed"
+        }
+      },
+      {
+        "action": "reopen",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "close",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Closed"
+        }
+      },
+      {
+        "action": "reopen",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "close",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Closed"
+        }
+      },
+      {
+        "action": "reopen",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "add",
+        "params": {
+          "n": 2
+        },
+        "expected": {
+          "count": 2,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "add",
+        "params": {
+          "n": 1
+        },
+        "expected": {
+          "count": 3,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "close",
+        "params": {},
+        "expected": {
+          "count": 3,
+          "mode": "Closed"
+        }
+      },
+      {
+        "action": "reopen",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "close",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Closed"
+        }
+      },
+      {
+        "action": "reopen",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "add",
+        "params": {
+          "n": 2
+        },
+        "expected": {
+          "count": 2,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "add",
+        "params": {
+          "n": 1
+        },
+        "expected": {
+          "count": 3,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "close",
+        "params": {},
+        "expected": {
+          "count": 3,
+          "mode": "Closed"
+        }
+      },
+      {
+        "action": "reopen",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "add",
+        "params": {
+          "n": 2
+        },
+        "expected": {
+          "count": 2,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "add",
+        "params": {
+          "n": 1
+        },
+        "expected": {
+          "count": 3,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "close",
+        "params": {},
+        "expected": {
+          "count": 3,
+          "mode": "Closed"
+        }
+      },
+      {
+        "action": "reopen",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "add",
+        "params": {
+          "n": 2
+        },
+        "expected": {
+          "count": 2,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "add",
+        "params": {
+          "n": 1
+        },
+        "expected": {
+          "count": 3,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "close",
+        "params": {},
+        "expected": {
+          "count": 3,
+          "mode": "Closed"
+        }
+      },
+      {
+        "action": "reopen",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "close",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Closed"
+        }
+      },
+      {
+        "action": "reopen",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "add",
+        "params": {
+          "n": 1
+        },
+        "expected": {
+          "count": 1,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "close",
+        "params": {},
+        "expected": {
+          "count": 1,
+          "mode": "Closed"
+        }
+      },
+      {
+        "action": "reopen",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "add",
+        "params": {
+          "n": 1
+        },
+        "expected": {
+          "count": 1,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "close",
+        "params": {},
+        "expected": {
+          "count": 1,
+          "mode": "Closed"
+        }
+      },
+      {
+        "action": "reopen",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "close",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Closed"
+        }
+      },
+      {
+        "action": "reopen",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "close",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Closed"
+        }
+      },
+      {
+        "action": "reopen",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "add",
+        "params": {
+          "n": 2
+        },
+        "expected": {
+          "count": 2,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "add",
+        "params": {
+          "n": 1
+        },
+        "expected": {
+          "count": 3,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "close",
+        "params": {},
+        "expected": {
+          "count": 3,
+          "mode": "Closed"
+        }
+      },
+      {
+        "action": "reopen",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "add",
+        "params": {
+          "n": 1
+        },
+        "expected": {
+          "count": 1,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "close",
+        "params": {},
+        "expected": {
+          "count": 1,
+          "mode": "Closed"
+        }
+      },
+      {
+        "action": "reopen",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "add",
+        "params": {
+          "n": 1
+        },
+        "expected": {
+          "count": 1,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "add",
+        "params": {
+          "n": 1
+        },
+        "expected": {
+          "count": 2,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "close",
+        "params": {},
+        "expected": {
+          "count": 2,
+          "mode": "Closed"
+        }
+      },
+      {
+        "action": "reopen",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "add",
+        "params": {
+          "n": 1
+        },
+        "expected": {
+          "count": 1,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "add",
+        "params": {
+          "n": 2
+        },
+        "expected": {
+          "count": 3,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "close",
+        "params": {},
+        "expected": {
+          "count": 3,
+          "mode": "Closed"
+        }
+      },
+      {
+        "action": "reopen",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "add",
+        "params": {
+          "n": 2
+        },
+        "expected": {
+          "count": 2,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "close",
+        "params": {},
+        "expected": {
+          "count": 2,
+          "mode": "Closed"
+        }
+      },
+      {
+        "action": "reopen",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "close",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Closed"
+        }
+      },
+      {
+        "action": "reopen",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "close",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Closed"
+        }
+      },
+      {
+        "action": "reopen",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "close",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Closed"
+        }
+      },
+      {
+        "action": "reopen",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "add",
+        "params": {
+          "n": 2
+        },
+        "expected": {
+          "count": 2,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "add",
+        "params": {
+          "n": 1
+        },
+        "expected": {
+          "count": 3,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "close",
+        "params": {},
+        "expected": {
+          "count": 3,
+          "mode": "Closed"
+        }
+      },
+      {
+        "action": "reopen",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "close",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Closed"
+        }
+      },
+      {
+        "action": "reopen",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "add",
+        "params": {
+          "n": 2
+        },
+        "expected": {
+          "count": 2,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "add",
+        "params": {
+          "n": 1
+        },
+        "expected": {
+          "count": 3,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "close",
+        "params": {},
+        "expected": {
+          "count": 3,
+          "mode": "Closed"
+        }
+      },
+      {
+        "action": "reopen",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "add",
+        "params": {
+          "n": 1
+        },
+        "expected": {
+          "count": 1,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "close",
+        "params": {},
+        "expected": {
+          "count": 1,
+          "mode": "Closed"
+        }
+      },
+      {
+        "action": "reopen",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "add",
+        "params": {
+          "n": 2
+        },
+        "expected": {
+          "count": 2,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "add",
+        "params": {
+          "n": 1
+        },
+        "expected": {
+          "count": 3,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "close",
+        "params": {},
+        "expected": {
+          "count": 3,
+          "mode": "Closed"
+        }
+      },
+      {
+        "action": "reopen",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "add",
+        "params": {
+          "n": 1
+        },
+        "expected": {
+          "count": 1,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "add",
+        "params": {
+          "n": 1
+        },
+        "expected": {
+          "count": 2,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "add",
+        "params": {
+          "n": 1
+        },
+        "expected": {
+          "count": 3,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "close",
+        "params": {},
+        "expected": {
+          "count": 3,
+          "mode": "Closed"
+        }
+      },
+      {
+        "action": "reopen",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "close",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Closed"
+        }
+      },
+      {
+        "action": "reopen",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "add",
+        "params": {
+          "n": 1
+        },
+        "expected": {
+          "count": 1,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "close",
+        "params": {},
+        "expected": {
+          "count": 1,
+          "mode": "Closed"
+        }
+      },
+      {
+        "action": "reopen",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "close",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Closed"
+        }
+      },
+      {
+        "action": "reopen",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "add",
+        "params": {
+          "n": 2
+        },
+        "expected": {
+          "count": 2,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "close",
+        "params": {},
+        "expected": {
+          "count": 2,
+          "mode": "Closed"
+        }
+      },
+      {
+        "action": "reopen",
+        "params": {},
+        "expected": {
+          "count": 0,
+          "mode": "Open"
+        }
+      },
+      {
+        "action": "add",
+        "params": {
+          "n": 1
+        },
+        "expected": {
+          "count": 1,
+          "mode": "Open"
+        }
+      }
+    ]
+  },
+  "kernel": {
+    "$schema": "https://fsl.dev/schemas/fslc/kernel/kernel.v1.schema.json",
+    "schema_version": "1.0.0",
+    "language_version": "1.0",
+    "spec": {
+      "name": "Counter",
+      "source": {
+        "file": "counter.fsl",
+        "dialect": "kernel"
+      }
+    },
+    "semantics": {
+      "assignment": "simultaneous",
+      "reads": "pre_state",
+      "requires_false": "not_enabled",
+      "failure_state": "rollback",
+      "old": "pre_state",
+      "integer_division": "euclidean",
+      "terminal_deadlock": "terminal_states_excluded",
+      "fairness": "weak"
+    },
+    "constants": [],
+    "types": [
+      {
+        "name": "Mode",
+        "span": null,
+        "symmetric": false,
+        "definition": {
+          "kind": "enum",
+          "members": [
+            "Open",
+            "Closed"
+          ]
+        },
+        "origin": {
+          "dialect": "kernel",
+          "declaration": "Mode",
+          "lowered": false,
+          "generated": false
+        }
+      },
+      {
+        "name": "Qty",
+        "span": null,
+        "symmetric": false,
+        "definition": {
+          "kind": "domain",
+          "lo": 0,
+          "hi": 3
+        },
+        "origin": {
+          "dialect": "kernel",
+          "declaration": "Qty",
+          "lowered": false,
+          "generated": false
+        }
+      },
+      {
+        "name": "Step",
+        "span": null,
+        "symmetric": false,
+        "definition": {
+          "kind": "domain",
+          "lo": 1,
+          "hi": 2
+        },
+        "origin": {
+          "dialect": "kernel",
+          "declaration": "Step",
+          "lowered": false,
+          "generated": false
+        }
+      }
+    ],
+    "state": [
+      {
+        "name": "count",
+        "type": {
+          "kind": "named",
+          "name": "Qty"
+        },
+        "span": null,
+        "origin": {
+          "dialect": "kernel",
+          "declaration": "count",
+          "lowered": false,
+          "generated": false
+        }
+      },
+      {
+        "name": "mode",
+        "type": {
+          "kind": "named",
+          "name": "Mode"
+        },
+        "span": null,
+        "origin": {
+          "dialect": "kernel",
+          "declaration": "mode",
+          "lowered": false,
+          "generated": false
+        }
+      }
+    ],
+    "init": {
+      "statements": [
+        {
+          "kind": "assign",
+          "type": {
+            "kind": "statement"
+          },
+          "span": {
+            "file": "counter.fsl",
+            "line": 13,
+            "column": 5,
+            "end_line": 13,
+            "end_column": 10
+          },
+          "target": {
+            "kind": "var",
+            "type": {
+              "kind": "named",
+              "name": "Qty"
+            },
+            "span": {
+              "file": "counter.fsl",
+              "line": 13,
+              "column": 5,
+              "end_line": 13,
+              "end_column": 10
+            },
+            "name": "count"
+          },
+          "value": {
+            "kind": "num",
+            "type": {
+              "kind": "domain",
+              "lo": 0,
+              "hi": 3
+            },
+            "span": {
+              "file": "counter.fsl",
+              "line": 13,
+              "column": 5,
+              "end_line": 13,
+              "end_column": 10
+            },
+            "value": 0
+          }
+        },
+        {
+          "kind": "assign",
+          "type": {
+            "kind": "statement"
+          },
+          "span": {
+            "file": "counter.fsl",
+            "line": 14,
+            "column": 5,
+            "end_line": 14,
+            "end_column": 9
+          },
+          "target": {
+            "kind": "var",
+            "type": {
+              "kind": "named",
+              "name": "Mode"
+            },
+            "span": {
+              "file": "counter.fsl",
+              "line": 14,
+              "column": 5,
+              "end_line": 14,
+              "end_column": 9
+            },
+            "name": "mode"
+          },
+          "value": {
+            "kind": "var",
+            "type": {
+              "kind": "named",
+              "name": "Mode"
+            },
+            "span": {
+              "file": "counter.fsl",
+              "line": 14,
+              "column": 5,
+              "end_line": 14,
+              "end_column": 9
+            },
+            "name": "Open"
+          }
+        }
+      ],
+      "requirement": null,
+      "origin": {
+        "dialect": "kernel",
+        "declaration": "init",
+        "lowered": false,
+        "generated": false
+      },
+      "span": {
+        "file": "counter.fsl",
+        "line": 13,
+        "column": 5,
+        "end_line": 13,
+        "end_column": 10
+      }
+    },
+    "actions": [
+      {
+        "name": "add",
+        "parameters": [
+          {
+            "name": "n",
+            "type": {
+              "kind": "named",
+              "name": "Step"
+            },
+            "finite_domain": {
+              "lo": 1,
+              "hi": 2
+            }
+          }
+        ],
+        "fair": false,
+        "guards": [
+          {
+            "kind": "requires",
+            "expression": {
+              "kind": "binary",
+              "type": {
+                "kind": "bool"
+              },
+              "span": {
+                "file": "counter.fsl",
+                "line": 17,
+                "column": 5,
+                "end_line": 17,
+                "end_column": 13
+              },
+              "operator": "==",
+              "left": {
+                "kind": "var",
+                "type": {
+                  "kind": "named",
+                  "name": "Mode"
+                },
+                "span": {
+                  "file": "counter.fsl",
+                  "line": 17,
+                  "column": 5,
+                  "end_line": 17,
+                  "end_column": 13
+                },
+                "name": "mode"
+              },
+              "right": {
+                "kind": "var",
+                "type": {
+                  "kind": "named",
+                  "name": "Mode"
+                },
+                "span": {
+                  "file": "counter.fsl",
+                  "line": 17,
+                  "column": 5,
+                  "end_line": 17,
+                  "end_column": 13
+                },
+                "name": "Open"
+              }
+            }
+          },
+          {
+            "kind": "requires",
+            "expression": {
+              "kind": "binary",
+              "type": {
+                "kind": "bool"
+              },
+              "span": {
+                "file": "counter.fsl",
+                "line": 18,
+                "column": 5,
+                "end_line": 18,
+                "end_column": 13
+              },
+              "operator": "<=",
+              "left": {
+                "kind": "binary",
+                "type": {
+                  "kind": "int"
+                },
+                "span": {
+                  "file": "counter.fsl",
+                  "line": 18,
+                  "column": 5,
+                  "end_line": 18,
+                  "end_column": 13
+                },
+                "operator": "+",
+                "left": {
+                  "kind": "var",
+                  "type": {
+                    "kind": "named",
+                    "name": "Qty"
+                  },
+                  "span": {
+                    "file": "counter.fsl",
+                    "line": 18,
+                    "column": 5,
+                    "end_line": 18,
+                    "end_column": 13
+                  },
+                  "name": "count"
+                },
+                "right": {
+                  "kind": "var",
+                  "type": {
+                    "kind": "named",
+                    "name": "Step"
+                  },
+                  "span": {
+                    "file": "counter.fsl",
+                    "line": 18,
+                    "column": 5,
+                    "end_line": 18,
+                    "end_column": 13
+                  },
+                  "name": "n"
+                }
+              },
+              "right": {
+                "kind": "num",
+                "type": {
+                  "kind": "int"
+                },
+                "span": {
+                  "file": "counter.fsl",
+                  "line": 18,
+                  "column": 5,
+                  "end_line": 18,
+                  "end_column": 13
+                },
+                "value": 3
+              }
+            }
+          }
+        ],
+        "requires": [
+          {
+            "kind": "binary",
+            "type": {
+              "kind": "bool"
+            },
+            "span": {
+              "file": "counter.fsl",
+              "line": 17,
+              "column": 5,
+              "end_line": 17,
+              "end_column": 13
+            },
+            "operator": "==",
+            "left": {
+              "kind": "var",
+              "type": {
+                "kind": "named",
+                "name": "Mode"
+              },
+              "span": {
+                "file": "counter.fsl",
+                "line": 17,
+                "column": 5,
+                "end_line": 17,
+                "end_column": 13
+              },
+              "name": "mode"
+            },
+            "right": {
+              "kind": "var",
+              "type": {
+                "kind": "named",
+                "name": "Mode"
+              },
+              "span": {
+                "file": "counter.fsl",
+                "line": 17,
+                "column": 5,
+                "end_line": 17,
+                "end_column": 13
+              },
+              "name": "Open"
+            }
+          },
+          {
+            "kind": "binary",
+            "type": {
+              "kind": "bool"
+            },
+            "span": {
+              "file": "counter.fsl",
+              "line": 18,
+              "column": 5,
+              "end_line": 18,
+              "end_column": 13
+            },
+            "operator": "<=",
+            "left": {
+              "kind": "binary",
+              "type": {
+                "kind": "int"
+              },
+              "span": {
+                "file": "counter.fsl",
+                "line": 18,
+                "column": 5,
+                "end_line": 18,
+                "end_column": 13
+              },
+              "operator": "+",
+              "left": {
+                "kind": "var",
+                "type": {
+                  "kind": "named",
+                  "name": "Qty"
+                },
+                "span": {
+                  "file": "counter.fsl",
+                  "line": 18,
+                  "column": 5,
+                  "end_line": 18,
+                  "end_column": 13
+                },
+                "name": "count"
+              },
+              "right": {
+                "kind": "var",
+                "type": {
+                  "kind": "named",
+                  "name": "Step"
+                },
+                "span": {
+                  "file": "counter.fsl",
+                  "line": 18,
+                  "column": 5,
+                  "end_line": 18,
+                  "end_column": 13
+                },
+                "name": "n"
+              }
+            },
+            "right": {
+              "kind": "num",
+              "type": {
+                "kind": "int"
+              },
+              "span": {
+                "file": "counter.fsl",
+                "line": 18,
+                "column": 5,
+                "end_line": 18,
+                "end_column": 13
+              },
+              "value": 3
+            }
+          }
+        ],
+        "lets": [],
+        "updates": [
+          {
+            "kind": "assign",
+            "type": {
+              "kind": "statement"
+            },
+            "span": {
+              "file": "counter.fsl",
+              "line": 19,
+              "column": 5,
+              "end_line": 19,
+              "end_column": 10
+            },
+            "target": {
+              "kind": "var",
+              "type": {
+                "kind": "named",
+                "name": "Qty"
+              },
+              "span": {
+                "file": "counter.fsl",
+                "line": 19,
+                "column": 5,
+                "end_line": 19,
+                "end_column": 10
+              },
+              "name": "count"
+            },
+            "value": {
+              "kind": "binary",
+              "type": {
+                "kind": "int"
+              },
+              "span": {
+                "file": "counter.fsl",
+                "line": 19,
+                "column": 5,
+                "end_line": 19,
+                "end_column": 10
+              },
+              "operator": "+",
+              "left": {
+                "kind": "var",
+                "type": {
+                  "kind": "named",
+                  "name": "Qty"
+                },
+                "span": {
+                  "file": "counter.fsl",
+                  "line": 19,
+                  "column": 5,
+                  "end_line": 19,
+                  "end_column": 10
+                },
+                "name": "count"
+              },
+              "right": {
+                "kind": "var",
+                "type": {
+                  "kind": "named",
+                  "name": "Step"
+                },
+                "span": {
+                  "file": "counter.fsl",
+                  "line": 19,
+                  "column": 5,
+                  "end_line": 19,
+                  "end_column": 10
+                },
+                "name": "n"
+              }
+            }
+          }
+        ],
+        "update_semantics": "simultaneous",
+        "ensures": [],
+        "partial_operations": [],
+        "requirement": null,
+        "origin": {
+          "dialect": "kernel",
+          "declaration": "add",
+          "lowered": false,
+          "generated": false
+        },
+        "span": {
+          "file": "counter.fsl",
+          "line": 16,
+          "column": 3,
+          "end_line": 16,
+          "end_column": 9
+        }
+      },
+      {
+        "name": "close",
+        "parameters": [],
+        "fair": false,
+        "guards": [
+          {
+            "kind": "requires",
+            "expression": {
+              "kind": "binary",
+              "type": {
+                "kind": "bool"
+              },
+              "span": {
+                "file": "counter.fsl",
+                "line": 22,
+                "column": 5,
+                "end_line": 22,
+                "end_column": 13
+              },
+              "operator": "==",
+              "left": {
+                "kind": "var",
+                "type": {
+                  "kind": "named",
+                  "name": "Mode"
+                },
+                "span": {
+                  "file": "counter.fsl",
+                  "line": 22,
+                  "column": 5,
+                  "end_line": 22,
+                  "end_column": 13
+                },
+                "name": "mode"
+              },
+              "right": {
+                "kind": "var",
+                "type": {
+                  "kind": "named",
+                  "name": "Mode"
+                },
+                "span": {
+                  "file": "counter.fsl",
+                  "line": 22,
+                  "column": 5,
+                  "end_line": 22,
+                  "end_column": 13
+                },
+                "name": "Open"
+              }
+            }
+          }
+        ],
+        "requires": [
+          {
+            "kind": "binary",
+            "type": {
+              "kind": "bool"
+            },
+            "span": {
+              "file": "counter.fsl",
+              "line": 22,
+              "column": 5,
+              "end_line": 22,
+              "end_column": 13
+            },
+            "operator": "==",
+            "left": {
+              "kind": "var",
+              "type": {
+                "kind": "named",
+                "name": "Mode"
+              },
+              "span": {
+                "file": "counter.fsl",
+                "line": 22,
+                "column": 5,
+                "end_line": 22,
+                "end_column": 13
+              },
+              "name": "mode"
+            },
+            "right": {
+              "kind": "var",
+              "type": {
+                "kind": "named",
+                "name": "Mode"
+              },
+              "span": {
+                "file": "counter.fsl",
+                "line": 22,
+                "column": 5,
+                "end_line": 22,
+                "end_column": 13
+              },
+              "name": "Open"
+            }
+          }
+        ],
+        "lets": [],
+        "updates": [
+          {
+            "kind": "assign",
+            "type": {
+              "kind": "statement"
+            },
+            "span": {
+              "file": "counter.fsl",
+              "line": 23,
+              "column": 5,
+              "end_line": 23,
+              "end_column": 9
+            },
+            "target": {
+              "kind": "var",
+              "type": {
+                "kind": "named",
+                "name": "Mode"
+              },
+              "span": {
+                "file": "counter.fsl",
+                "line": 23,
+                "column": 5,
+                "end_line": 23,
+                "end_column": 9
+              },
+              "name": "mode"
+            },
+            "value": {
+              "kind": "var",
+              "type": {
+                "kind": "named",
+                "name": "Mode"
+              },
+              "span": {
+                "file": "counter.fsl",
+                "line": 23,
+                "column": 5,
+                "end_line": 23,
+                "end_column": 9
+              },
+              "name": "Closed"
+            }
+          }
+        ],
+        "update_semantics": "simultaneous",
+        "ensures": [],
+        "partial_operations": [],
+        "requirement": null,
+        "origin": {
+          "dialect": "kernel",
+          "declaration": "close",
+          "lowered": false,
+          "generated": false
+        },
+        "span": {
+          "file": "counter.fsl",
+          "line": 21,
+          "column": 3,
+          "end_line": 21,
+          "end_column": 9
+        }
+      },
+      {
+        "name": "reopen",
+        "parameters": [],
+        "fair": false,
+        "guards": [
+          {
+            "kind": "requires",
+            "expression": {
+              "kind": "binary",
+              "type": {
+                "kind": "bool"
+              },
+              "span": {
+                "file": "counter.fsl",
+                "line": 26,
+                "column": 5,
+                "end_line": 26,
+                "end_column": 13
+              },
+              "operator": "==",
+              "left": {
+                "kind": "var",
+                "type": {
+                  "kind": "named",
+                  "name": "Mode"
+                },
+                "span": {
+                  "file": "counter.fsl",
+                  "line": 26,
+                  "column": 5,
+                  "end_line": 26,
+                  "end_column": 13
+                },
+                "name": "mode"
+              },
+              "right": {
+                "kind": "var",
+                "type": {
+                  "kind": "named",
+                  "name": "Mode"
+                },
+                "span": {
+                  "file": "counter.fsl",
+                  "line": 26,
+                  "column": 5,
+                  "end_line": 26,
+                  "end_column": 13
+                },
+                "name": "Closed"
+              }
+            }
+          }
+        ],
+        "requires": [
+          {
+            "kind": "binary",
+            "type": {
+              "kind": "bool"
+            },
+            "span": {
+              "file": "counter.fsl",
+              "line": 26,
+              "column": 5,
+              "end_line": 26,
+              "end_column": 13
+            },
+            "operator": "==",
+            "left": {
+              "kind": "var",
+              "type": {
+                "kind": "named",
+                "name": "Mode"
+              },
+              "span": {
+                "file": "counter.fsl",
+                "line": 26,
+                "column": 5,
+                "end_line": 26,
+                "end_column": 13
+              },
+              "name": "mode"
+            },
+            "right": {
+              "kind": "var",
+              "type": {
+                "kind": "named",
+                "name": "Mode"
+              },
+              "span": {
+                "file": "counter.fsl",
+                "line": 26,
+                "column": 5,
+                "end_line": 26,
+                "end_column": 13
+              },
+              "name": "Closed"
+            }
+          }
+        ],
+        "lets": [],
+        "updates": [
+          {
+            "kind": "assign",
+            "type": {
+              "kind": "statement"
+            },
+            "span": {
+              "file": "counter.fsl",
+              "line": 27,
+              "column": 5,
+              "end_line": 27,
+              "end_column": 10
+            },
+            "target": {
+              "kind": "var",
+              "type": {
+                "kind": "named",
+                "name": "Qty"
+              },
+              "span": {
+                "file": "counter.fsl",
+                "line": 27,
+                "column": 5,
+                "end_line": 27,
+                "end_column": 10
+              },
+              "name": "count"
+            },
+            "value": {
+              "kind": "num",
+              "type": {
+                "kind": "domain",
+                "lo": 0,
+                "hi": 3
+              },
+              "span": {
+                "file": "counter.fsl",
+                "line": 27,
+                "column": 5,
+                "end_line": 27,
+                "end_column": 10
+              },
+              "value": 0
+            }
+          },
+          {
+            "kind": "assign",
+            "type": {
+              "kind": "statement"
+            },
+            "span": {
+              "file": "counter.fsl",
+              "line": 28,
+              "column": 5,
+              "end_line": 28,
+              "end_column": 9
+            },
+            "target": {
+              "kind": "var",
+              "type": {
+                "kind": "named",
+                "name": "Mode"
+              },
+              "span": {
+                "file": "counter.fsl",
+                "line": 28,
+                "column": 5,
+                "end_line": 28,
+                "end_column": 9
+              },
+              "name": "mode"
+            },
+            "value": {
+              "kind": "var",
+              "type": {
+                "kind": "named",
+                "name": "Mode"
+              },
+              "span": {
+                "file": "counter.fsl",
+                "line": 28,
+                "column": 5,
+                "end_line": 28,
+                "end_column": 9
+              },
+              "name": "Open"
+            }
+          }
+        ],
+        "update_semantics": "simultaneous",
+        "ensures": [],
+        "partial_operations": [],
+        "requirement": null,
+        "origin": {
+          "dialect": "kernel",
+          "declaration": "reopen",
+          "lowered": false,
+          "generated": false
+        },
+        "span": {
+          "file": "counter.fsl",
+          "line": 25,
+          "column": 3,
+          "end_line": 25,
+          "end_column": 9
+        }
+      }
+    ],
+    "properties": {
+      "invariants": [],
+      "transitions": [],
+      "reachables": [],
+      "leads_to": [],
+      "terminal": null
+    }
+  },
+  "fsl": "1.0"
+}

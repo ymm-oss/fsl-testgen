@@ -4,6 +4,7 @@
 
 #![allow(dead_code)]
 
+use std::collections::BTreeSet;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -170,4 +171,75 @@ pub fn failure(output: &Output) -> (i32, String, String) {
         error["kind"].as_str().expect("kind").to_owned(),
         error["message"].as_str().expect("message").to_owned(),
     )
+}
+
+/// The interpreter that runs generated pytest suites and hosts.
+pub fn python() -> String {
+    std::env::var("FSL_TESTGEN_PYTHON").unwrap_or_else(|_| "python3".to_owned())
+}
+
+/// What one pytest run reported.
+pub struct PytestRun {
+    pub code: i32,
+    pub passed: BTreeSet<String>,
+    pub failed: BTreeSet<String>,
+    pub skipped: usize,
+    pub text: String,
+}
+
+/// Run pytest on `test_conformance.py` in `directory`.
+///
+/// pytest is required: the run fails rather than passing without having run
+/// anything.
+pub fn pytest(directory: &Path) -> PytestRun {
+    let output = Command::new(python())
+        .args([
+            "-m",
+            "pytest",
+            "-rA",
+            "--tb=short",
+            "--color=no",
+            "-p",
+            "no:cacheprovider",
+            "test_conformance.py",
+        ])
+        .env("PYTHONDONTWRITEBYTECODE", "1")
+        .env_remove("PYTEST_ADDOPTS")
+        .current_dir(directory)
+        .output()
+        .unwrap_or_else(|error| panic!("cannot run {} -m pytest: {error}", python()));
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        !text.contains("No module named pytest"),
+        "pytest is required to run this test: {} -m pip install pytest",
+        python()
+    );
+    let named = |outcome: &str| {
+        text.lines()
+            .filter_map(|line| line.strip_prefix(outcome))
+            .filter_map(|line| line.trim().strip_prefix("test_conformance.py::"))
+            .map(|line| line.split(" - ").next().unwrap_or(line).to_owned())
+            .collect::<BTreeSet<_>>()
+    };
+    PytestRun {
+        code: output.status.code().expect("pytest exit code"),
+        passed: named("PASSED"),
+        failed: named("FAILED"),
+        skipped: text
+            .lines()
+            .filter(|line| line.starts_with("SKIPPED"))
+            .map(|line| {
+                // `SKIPPED [N] file:line: reason`
+                line.split(['[', ']'])
+                    .nth(1)
+                    .and_then(|count| count.parse::<usize>().ok())
+                    .expect("skip count")
+            })
+            .sum(),
+        text,
+    }
 }
