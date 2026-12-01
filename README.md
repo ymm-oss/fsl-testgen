@@ -148,7 +148,8 @@ in [`schemas/`](schemas/README.md)).
   generated class after it), so a document with any other spelling is rejected
   (exit code 3) before a target or plugin runs, and nothing is written. `fslc`
   never emits such a name; the check is for documents made by other means.
-- `test_plan`, when present, is checked for shape and otherwise not used.
+- `test_plan`, when present, is a `test-plan.v1` 1.0.0 plan (a focused plan,
+  1.1.0 or 1.2.0, is rejected). It is checked for shape and otherwise not used.
 - `fslc domain testgen` applies post-processing that is not part of
   `testgen-input.v1`; a domain document is generated here as any other.
 
