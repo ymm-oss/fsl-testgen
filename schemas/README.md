@@ -16,7 +16,7 @@ They are byte-for-byte copies of `schemas/fslc/kernel/` in
 [ymm-oss/fsl](https://github.com/ymm-oss/fsl):
 
 - `testgen-input.v1.schema.json` and `test-plan.v1.schema.json` at commit
-  `68201d20c76c643cc117bea076db2cd06a918588`. That commit is a local
+  `de15b2efb888581222c1f755a0cc04975cfc2281`. That commit is a local
   integration of pull requests #2093 (the focused test plan, `test-plan.v1`
   1.1.0, and the `testgen-input.v1` pin of its embedded `test_plan` to
   1.0.0), #2096 (`test-plan.v1` 1.2.0) and #2091 (the `spec` pattern) before

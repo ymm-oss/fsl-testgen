@@ -35,9 +35,10 @@
       "minLength": 1
     },
     "spec": {
-      "description": "Name of the checked specification. `walk.spec` and, when `kernel` is not null, `kernel.spec.name` are the same name. It is the one name generators write as an identifier rather than through a literal (a class name such as `<spec>ConformanceTest`), so it is an ASCII identifier; every spec name fslc checks already is one. Under ECMA-262, the pattern dialect of JSON Schema, and under RE2, `$` without the `m` flag matches only at the end of the string, so a final newline is refused. A validator that runs the pattern in another dialect (Python's `re`, where `$` also matches before a final newline) may accept a trailing newline; readers refuse it.",
+      "description": "Name of the checked specification. `walk.spec` and, when `kernel` is not null, `kernel.spec.name` are the same name. It is the one name generators write as an identifier rather than through a literal (a class name such as `<spec>ConformanceTest`), so it is an ASCII identifier; every spec name fslc checks already is one. Under ECMA-262, the pattern dialect of JSON Schema, and under RE2, `$` without the `m` flag matches only at the end of the string, so `pattern` alone refuses a final newline. Some dialects (Python's `re`, PCRE, .NET, Java) also match `$` before a final newline, so `not` refuses any character outside `[A-Za-z0-9_]` as well; under ECMA-262 it refuses nothing `pattern` accepts.",
       "type": "string",
-      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+      "not": { "pattern": "[^A-Za-z0-9_]" }
     },
     "source": {
       "type": "object",
