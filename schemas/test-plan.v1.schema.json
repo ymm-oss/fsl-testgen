@@ -24,7 +24,7 @@
     "$schema": {
       "const": "https://fsl.dev/schemas/fslc/kernel/test-plan.v1.schema.json"
     },
-    "schema_version": { "const": "1.0.0" },
+    "schema_version": { "enum": ["1.0.0", "1.1.0", "1.2.0"] },
     "kernel_schema_version": { "const": "1.0.0" },
     "fsl": { "type": "string" },
     "result": { "const": "testplan" },
@@ -42,6 +42,7 @@
         "evaluator_reimplemented": { "const": false }
       }
     },
+    "focus": { "$ref": "#/$defs/focus" },
     "selection_coverage": {
       "type": "object",
       "additionalProperties": false,
@@ -52,7 +53,8 @@
         "uncovered": {
           "type": "array",
           "items": { "type": "string" }
-        }
+        },
+        "excluded_by_focus": { "type": "integer", "minimum": 0 }
       }
     },
     "do_not_assume": {
@@ -76,6 +78,74 @@
   },
   "$defs": {
     "state": { "type": "object" },
+    "names": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "focus": {
+      "description": "Since 1.1.0: what --focus-action and --focus-requirement asked for, or (--from-code-audit) the actions a code audit annotates in the changed files, with requirements empty (1.2.0 requires it). actions is F, the public action names whose cases the plan keeps; fallback is null when the plan is narrowed to F, or says why the plan is the whole plan: the requirements that name no action, or (since 1.2.0, the only form there) the changed files that cannot be narrowed to actions. Every name list here (actions, requirements, fallback.requirements, fallback.files by file) is sorted in code-point order, without repeats; fslc's output check enforces the order, which this schema cannot express.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["actions", "requirements", "fallback"],
+      "properties": {
+        "actions": { "$ref": "#/$defs/names" },
+        "requirements": { "$ref": "#/$defs/names" },
+        "fallback": {
+          "oneOf": [
+            { "type": "null" },
+            { "$ref": "#/$defs/requirementFallback" },
+            { "$ref": "#/$defs/changedFileFallback" }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "fallback": { "type": "null" } } },
+          "then": { "properties": { "actions": { "minItems": 1 } } }
+        },
+        {
+          "if": {
+            "properties": { "fallback": { "$ref": "#/$defs/requirementFallback" } }
+          },
+          "then": { "properties": { "requirements": { "minItems": 1 } } }
+        }
+      ]
+    },
+    "requirementFallback": {
+      "description": "Since 1.1.0: the requirements of focus.requirements that name no action.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reason", "requirements"],
+      "properties": {
+        "reason": { "const": "requirement_without_action" },
+        "requirements": { "$ref": "#/$defs/names", "minItems": 1 }
+      }
+    },
+    "changedFileFallback": {
+      "description": "Since 1.2.0: the changed files of a code-audit slice that cannot be narrowed to actions, each with its cause: unannotated (the audit records no annotation in it), init_or_property_only (it annotates only init or property targets), audit_finding (an audit finding is located in it).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reason", "files"],
+      "properties": {
+        "reason": { "const": "changed_file_not_narrowable" },
+        "files": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["file", "cause"],
+            "properties": {
+              "file": { "type": "string", "minLength": 1 },
+              "cause": {
+                "enum": ["unannotated", "init_or_property_only", "audit_finding"]
+              }
+            }
+          }
+        }
+      }
+    },
     "case": {
       "type": "object",
       "additionalProperties": false,
@@ -133,5 +203,59 @@
         "state_unchanged": { "type": "boolean" }
       }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "schema_version": { "const": "1.0.0" } },
+        "required": ["schema_version"]
+      },
+      "then": {
+        "properties": {
+          "focus": false,
+          "selection_coverage": {
+            "properties": { "excluded_by_focus": false }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "schema_version": { "const": "1.1.0" } },
+        "required": ["schema_version"]
+      },
+      "then": {
+        "required": ["focus"],
+        "properties": {
+          "focus": {
+            "properties": {
+              "fallback": { "not": { "$ref": "#/$defs/changedFileFallback" } }
+            }
+          },
+          "selection_coverage": { "required": ["excluded_by_focus"] }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "schema_version": { "const": "1.2.0" } },
+        "required": ["schema_version"]
+      },
+      "then": {
+        "required": ["focus"],
+        "properties": {
+          "focus": {
+            "properties": {
+              "requirements": { "maxItems": 0 },
+              "fallback": { "$ref": "#/$defs/changedFileFallback" }
+            }
+          },
+          "selection_coverage": {
+            "required": ["excluded_by_focus"],
+            "properties": { "excluded_by_focus": { "const": 0 } }
+          }
+        }
+      }
+    }
+  ]
 }
