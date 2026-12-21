@@ -4,7 +4,7 @@ Copyright 2026 The fsl-testgen contributors
 Licensed under the Apache License, Version 2.0. See the LICENSE file
 for the full license text.
 
-This product includes software copied from FSL (https://github.com/ymm-oss/fsl),
+This product includes software copied from FSL (https://gitlab.com/fsl-lang/fsl),
 which is licensed under the Apache License, Version 2.0:
 
   - crates/fsl-testgen-core/src/{contract,input,render,test_plan}.rs and

@@ -228,6 +228,6 @@ value. A change that an existing plugin could not ignore gets a new number.
 `input` follows `testgen-input.v1`, and only the versions this release of
 `fsl-testgen` lists (`1.0.0` today) can arrive: `fsl-testgen` rejects any
 other before a plugin runs. A later minor of the contract reaches a plugin only
-through an `fsl-testgen` release that lists it (ymm-oss/fsl
-[`docs/design/DESIGN-kernel-contract.md`](https://github.com/ymm-oss/fsl/blob/main/docs/design/DESIGN-kernel-contract.md#versioning-and-compatibility),
+through an `fsl-testgen` release that lists it (fsl-lang/fsl
+[`docs/design/DESIGN-kernel-contract.md`](https://gitlab.com/fsl-lang/fsl/-/blob/main/docs/design/DESIGN-kernel-contract.md#versioning-and-compatibility),
 "Versioning and compatibility").
