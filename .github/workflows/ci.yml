@@ -11,6 +11,13 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      # The published fslc this repository is checked against. To move to a new
+      # release, change all three; the digest is the release's
+      # fslc-linux-x64.sha256.
+      FSLC_VERSION: v5.5.0
+      FSLC_SHA256: d208cd95170a5a63a0b8a0c50ee5ab36c1b9e886ecc1a3358e4b360b3105673c
+      FSL_COMMIT: d67ffaa46386596b4d1677bb38313e7c00278aca
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@1.98.0
@@ -27,3 +34,25 @@ jobs:
         run: cargo clippy --all-targets --locked -- -D warnings
       - name: Test
         run: cargo test --locked
+      # The same job, because `test` is the required check.
+      - name: Fetch the released fslc and its sources
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/fslc" \
+            "https://gitlab.com/api/v4/projects/fsl-lang%2Ffsl/packages/generic/fslc/$FSLC_VERSION/fslc-linux-x64"
+          echo "$FSLC_SHA256  $RUNNER_TEMP/fslc" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/fslc"
+          git clone -q --depth 1 --branch "$FSLC_VERSION" https://gitlab.com/fsl-lang/fsl.git "$RUNNER_TEMP/fsl"
+          test "$(git -C "$RUNNER_TEMP/fsl" rev-parse HEAD)" = "$FSL_COMMIT"
+      - name: Schema copies are the release's
+        run: |
+          for name in testgen-input testgen-trace test-plan kernel; do
+            cmp "schemas/$name.v1.schema.json" "$RUNNER_TEMP/fsl/schemas/fslc/kernel/$name.v1.schema.json"
+          done
+          cmp schemas/adapter-wire.v1.schema.json "$RUNNER_TEMP/fsl/schemas/fslc/adapter/adapter-wire.v1.schema.json"
+      - name: fslc drive through the wire host
+        run: FSLC="$RUNNER_TEMP/fslc" FSL_ROOT="$RUNNER_TEMP/fsl" cargo test --locked --test wire_host -- --ignored
+      - name: Compare with fslc testgen over specs/ and examples/
+        run: |
+          cargo build --locked
+          scripts/compare_with_fslc.py --fslc "$RUNNER_TEMP/fslc" \
+            --fsl-testgen target/debug/fsl-testgen --fsl-root "$RUNNER_TEMP/fsl"
