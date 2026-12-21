@@ -7,7 +7,7 @@ use fsl_testgen_core::render::{python_literal, python_string, unique_ident};
 use fsl_testgen_core::{GeneratedFile, Options, Target, TestgenInput, UnwiredAdapter};
 use serde_json::{Map, Value};
 
-use super::one_file;
+use super::{one_file, wire_host};
 
 /// The pytest variant: its adapter is the `Adapter` class, not a factory.
 pub(super) const NOT_WIRED_MESSAGE: &str = "adapter not wired: implement Adapter.reset/step/observe to connect your implementation, or generate with `fsl-testgen generate --allow-unwired` to skip instead";
@@ -34,6 +34,10 @@ impl Target for Pytest {
             "test_conformance.py".to_owned(),
             emit(input, options.unwired),
         ))
+    }
+
+    fn wire_host(&self, input: &TestgenInput) -> Option<GeneratedFile> {
+        Some(wire_host::python(input))
     }
 }
 

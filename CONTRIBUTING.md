@@ -15,7 +15,9 @@ Everything in this repository is public and written in English.
   runs external targets (`plugin_host`) and `plugin-check` (`plugin_check`).
 - `examples/unittest-plugin/` — an external target, used by the tests.
 - `docs/` — [PLUGIN.md](docs/PLUGIN.md) (the plugin protocol),
-  [PYTEST.md](docs/PYTEST.md) (how the pytest suite differs from fslc's).
+  [PYTEST.md](docs/PYTEST.md) (how the pytest suite differs from fslc's),
+  [WIRE-HOST.md](docs/WIRE-HOST.md) (the host that puts a suite's adapter on
+  `adapter-wire.v1`).
 - `schemas/` — the vendored contract schemas ([schemas/README.md](schemas/README.md)).
 - `tests/golden/` — checked-in inputs and expected outputs.
 - `scripts/` — the golden generator and the comparison with `fslc`.

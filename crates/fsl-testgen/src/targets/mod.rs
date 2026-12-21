@@ -12,6 +12,7 @@ mod phpunit;
 mod pytest;
 mod swift;
 mod vitest;
+mod wire_host;
 
 /// The failure message of an unwired generated test, shared by every target
 /// whose adapter entry point is `makeAdapter()`.

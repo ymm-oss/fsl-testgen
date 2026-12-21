@@ -357,6 +357,38 @@ fn a_rejected_document_never_reaches_the_plugin() {
     assert!(marker.exists());
 }
 
+/// `--wire-host` is not part of protocol 1: a plugin that has a host returns
+/// it as one more file. The flag is refused before the plugin starts.
+#[test]
+fn wire_host_is_refused_for_a_plugin() {
+    let project = Project::new("plugin-wire-host");
+    let marker = project.root.join("ran");
+    let plugin = project.script(
+        "eager",
+        &format!(
+            "touch '{}'\ncat >/dev/null\nprintf '%s' '{}'",
+            marker.display(),
+            response(&[("t.txt", "x")])
+        ),
+    );
+    project.configure("eager", &[plugin.to_str().expect("UTF-8 path")], "");
+    let done = project.generate(
+        "eager",
+        &["--wire-host", "--out-dir", "out"],
+        &golden("kernel"),
+    );
+    assert_eq!(
+        failure(&done),
+        (
+            2,
+            "usage".to_owned(),
+            "--wire-host is for built-in targets; the external target 'eager' returns a host, if it has one, as one of its files".to_owned()
+        )
+    );
+    assert!(!marker.exists(), "the plugin was started");
+    assert_eq!(std::fs::read_dir(&project.out).expect("out").count(), 0);
+}
+
 // ---- Refusals: each for its own reason, nothing written ------------------------
 
 /// Run the configured target `bad` into `out` and expect a refusal of `kind`

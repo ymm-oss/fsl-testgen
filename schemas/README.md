@@ -33,6 +33,20 @@ version.
 only a 1.0.0 plan, and that is the only version the reader in
 `fsl-testgen-core` accepts.
 
+`adapter-wire.v1.schema.json`
+(`https://fsl.dev/schemas/fslc/adapter/adapter-wire.v1.schema.json`) is the
+line protocol between `fslc drive` and a process adapter, which the wire host
+speaks ([docs/WIRE-HOST.md](../docs/WIRE-HOST.md)). It is a byte-for-byte copy
+of `schemas/fslc/adapter/adapter-wire.v1.schema.json` in
+[fsl-lang/fsl](https://gitlab.com/fsl-lang/fsl) at commit
+[`943c91b8a3f16220fe1c6ef837679b80ef2311f8`](https://gitlab.com/fsl-lang/fsl/-/commit/943c91b8a3f16220fe1c6ef837679b80ef2311f8),
+the last change to that file, which GitLab merge request
+[fsl-lang/fsl!18](https://gitlab.com/fsl-lang/fsl/-/merge_requests/18) (GitHub ymm-oss/fsl#2094)
+merged into `main`. `fsl-testgen` does not read
+the schema at run time; `crates/fsl-testgen/tests/wire_host.rs` checks every
+response of the generated host against it and, given an fsl checkout, that
+the copy is still fsl's.
+
 The tests validate every golden input against `testgen-input.v1.schema.json`.
 `fsl-testgen` itself does not load the schemas at run time: it reads a document
 through the cross-checks in `fsl-testgen-core`, which are stricter than the
