@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! The closed-shape check of an embedded `test-plan.v1` document. Copied from
-//! ymm-oss/fsl (`fsl-tools`). Generators do not read the plan; a document
+//! fsl-lang/fsl (`fsl-tools`). Generators do not read the plan; a document
 //! that carries a malformed one is still rejected.
 
 use serde_json::Value;

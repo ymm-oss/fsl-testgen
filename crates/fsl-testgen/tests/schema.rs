@@ -45,7 +45,7 @@ fn schema_errors(validator: &jsonschema::Validator, document: &Value) -> Vec<Str
 
 /// Cases whose document does not validate, and why.
 ///
-/// Known upstream defect (ymm-oss/fsl): for governance and ai-component specs
+/// Known upstream defect (fsl-lang/fsl): for governance and ai-component specs
 /// the embedded Public Kernel v1 carries spans with a zero line or column
 /// (`end_line: 0`, `end_column: 0` in the golden), which `kernel.v1` forbids
 /// (`minimum: 1`); `fslc kernel` prints the same spans. Such a document still passes the reader's cross-checks and
@@ -132,7 +132,7 @@ type Reader = dyn Fn(&str) -> Result<(), String>;
 
 /// Each reader accepts exactly the `schema_version`s its vendored schema
 /// lists: the listed versions are accepted, and the next minor, the next
-/// patch and the next major past them are not (ymm-oss/fsl
+/// patch and the next major past them are not (fsl-lang/fsl
 /// `docs/design/DESIGN-kernel-contract.md`, "Versioning and compatibility").
 /// The embedded Kernel, walk and test plan are read through a whole document;
 /// the test plan has the identity fields only, enough to reach its version

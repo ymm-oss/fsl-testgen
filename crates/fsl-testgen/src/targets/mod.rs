@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! The built-in targets. Each is a port of the emitter of the same name in
-//! ymm-oss/fsl (`fsl-tools`, `testgen.rs`).
+//! fsl-lang/fsl (`fsl-tools`, `testgen.rs`).
 
 use fsl_testgen_core::{GeneratedFile, Target};
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Regenerate tests/golden from an `fslc` binary of ymm-oss/fsl.
+"""Regenerate tests/golden from an `fslc` binary of fsl-lang/fsl.
 
     scripts/regen_goldens.py --fslc PATH/TO/fslc --fsl-root PATH/TO/fsl \\
         --fsl-testgen target/debug/fsl-testgen

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! Literal, identifier and template helpers shared by targets. Copied from
-//! the emitters of ymm-oss/fsl (`fsl-tools`, `testgen.rs`); their output is
+//! the emitters of fsl-lang/fsl (`fsl-tools`, `testgen.rs`); their output is
 //! byte-for-byte what `fslc testgen` prints.
 
 use std::collections::BTreeMap;

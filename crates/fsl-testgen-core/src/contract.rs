@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! Identities of the contracts `testgen-input.v1` is made of, and the helpers
-//! that read a Public Kernel v1 document. Copied from ymm-oss/fsl
+//! that read a Public Kernel v1 document. Copied from fsl-lang/fsl
 //! (`fsl-core` and `fsl-tools`), which defines them.
 
 use serde_json::{Map, Value};

@@ -3,7 +3,7 @@
 //! Reading `testgen-input.v1`: the one document `fslc testgen-input` emits.
 //!
 //! [`TestgenInput::from_document`] is the inverse of the writer in
-//! ymm-oss/fsl (`fsl-tools`, `testgen/input_document.rs`) and runs the same
+//! fsl-lang/fsl (`fsl-tools`, `testgen/input_document.rs`) and runs the same
 //! cross-checks, in the same order and with the same messages. A
 //! [`TestgenInput`] exists only for a document that passed all of them, so a
 //! target never sees one that did not.
@@ -635,7 +635,7 @@ fn validate_header(root: &Map<String, Value>) -> Result<(), String> {
         ));
     }
     // A reader accepts exactly the versions the schema lists and it
-    // implements (ymm-oss/fsl `docs/design/DESIGN-kernel-contract.md`,
+    // implements (fsl-lang/fsl `docs/design/DESIGN-kernel-contract.md`,
     // "Versioning and compatibility").
     let version = string_field(root, "schema_version", ROOT)?;
     if !ACCEPTED_SCHEMA_VERSIONS.contains(&version) {
