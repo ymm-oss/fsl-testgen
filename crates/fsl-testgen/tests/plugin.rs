@@ -333,7 +333,7 @@ fn a_rejected_document_never_reaches_the_plugin() {
         ),
         (
             Box::new(|d: &mut Value| d["schema_version"] = json!("2.0.0")),
-            "unsupported testgen-input schema_version '2.0.0'; expected 1.x",
+            "unsupported testgen-input schema_version '2.0.0'; accepted: '1.0.0'",
         ),
         (
             Box::new(|d: &mut Value| d["scenarios"].as_array_mut().expect("array").reverse()),

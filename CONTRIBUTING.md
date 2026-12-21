@@ -74,7 +74,7 @@ scripts/regen_goldens.py --fslc PATH/TO/fslc --fsl-root PATH/TO/fsl-checkout \
 ```
 
 which runs `fslc testgen-input` and `fslc testgen` of
-[ymm-oss/fsl](https://github.com/ymm-oss/fsl) for a fixed list of specs
+[fsl-lang/fsl](https://gitlab.com/fsl-lang/fsl) for a fixed list of specs
 (`CASES` in the script) and records their bytes.
 
 There are two kinds of expected file, and they are evidence of different

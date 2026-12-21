@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! The vendored `testgen-input.v1` schema accepts the golden inputs.
+//! The vendored `testgen-input.v1` schema accepts the golden inputs, and each
+//! reader accepts exactly the versions its vendored schema lists.
 
 mod support;
 
@@ -114,4 +115,265 @@ fn the_schema_rejects_what_it_should() {
     let mut no_kernel = case.document();
     no_kernel["kernel"] = Value::Null;
     assert!(!schema_errors(&validator, &no_kernel).is_empty());
+}
+
+/// Whether `error` rejects `version` as a `schema_version`, rather than for
+/// another reason (`kernel_schema_version` is a different field).
+fn rejects_version(error: &str, version: &str) -> bool {
+    let needle = format!("schema_version '{version}'");
+    error
+        .match_indices(&needle)
+        .any(|(index, _)| !error[..index].ends_with('_'))
+}
+
+/// A reader under test: the result of reading a document that carries the
+/// given `schema_version` where the contract is checked.
+type Reader = dyn Fn(&str) -> Result<(), String>;
+
+/// Each reader accepts exactly the `schema_version`s its vendored schema
+/// lists: the listed versions are accepted, and the next minor, the next
+/// patch and the next major past them are not (ymm-oss/fsl
+/// `docs/design/DESIGN-kernel-contract.md`, "Versioning and compatibility").
+/// The embedded Kernel, walk and test plan are read through a whole document;
+/// the test plan has the identity fields only, enough to reach its version
+/// check. The versions of the test plan are those `test-plan.v1` lists and
+/// `testgen-input.v1` lets it embed (`test_plan` pins `1.0.0`).
+#[test]
+fn every_reader_accepts_exactly_the_versions_its_schema_lists() {
+    let golden = cases()
+        .into_iter()
+        .find(|case| case.name == "kernel")
+        .expect("kernel case")
+        .document();
+    let through_document = |pointer: &'static str| {
+        let golden = golden.clone();
+        move |version: &str| {
+            let mut document = golden.clone();
+            *document.pointer_mut(pointer).expect("member") = Value::from(version);
+            fsl_testgen_core::TestgenInput::from_document(&document).map(|_| ())
+        }
+    };
+    let test_plan = |version: &str| {
+        fsl_testgen_core::validate_test_plan_v1(&serde_json::json!({
+            "$schema": "https://fsl.dev/schemas/fslc/kernel/test-plan.v1.schema.json",
+            "schema_version": version,
+        }))
+    };
+    let own = |name: &str| schema(name)["properties"]["schema_version"].clone();
+    let embedded_plan = vec![
+        own("test-plan.v1.schema.json"),
+        schema("testgen-input.v1.schema.json")["properties"]["test_plan"]["allOf"][0]["properties"]
+            ["schema_version"]
+            .clone(),
+    ];
+    let readers: [(&str, Vec<Value>, Box<Reader>); 4] = [
+        (
+            "testgen-input.v1.schema.json",
+            vec![own("testgen-input.v1.schema.json")],
+            Box::new(through_document("/schema_version")),
+        ),
+        (
+            "kernel.v1.schema.json",
+            vec![own("kernel.v1.schema.json")],
+            Box::new(through_document("/kernel/schema_version")),
+        ),
+        (
+            "testgen-trace.v1.schema.json",
+            vec![own("testgen-trace.v1.schema.json")],
+            Box::new(through_document("/walk/schema_version")),
+        ),
+        (
+            "test-plan.v1.schema.json",
+            embedded_plan,
+            Box::new(test_plan),
+        ),
+    ];
+    for (name, subschemas, reader) in readers {
+        // The versions every subschema lists.
+        let mut listed: Option<Vec<String>> = None;
+        for subschema in &subschemas {
+            let versions = match (subschema.get("const"), subschema.get("enum")) {
+                (Some(single), None) => vec![single.clone()],
+                (None, Some(Value::Array(many))) => many.clone(),
+                _ => panic!("{name}: schema_version must be a const or an enum: {subschema}"),
+            }
+            .iter()
+            .map(|version| version.as_str().expect("listed version").to_owned())
+            .collect::<Vec<_>>();
+            listed = Some(match listed {
+                None => versions,
+                Some(previous) => previous
+                    .into_iter()
+                    .filter(|version| versions.contains(version))
+                    .collect(),
+            });
+        }
+        let listed = listed.expect("a subschema");
+        assert!(!listed.is_empty(), "{name}: no version is listed");
+        let subschema = serde_json::json!({ "allOf": subschemas });
+        let (major, minor, patch) = listed
+            .iter()
+            .map(|version| {
+                let parts = version
+                    .split('.')
+                    .map(|part| part.parse::<u64>().expect("numeric part"))
+                    .collect::<Vec<_>>();
+                (parts[0], parts[1], parts[2])
+            })
+            .max()
+            .expect("a listed version");
+        assert!(
+            reader("99.0.0").is_err_and(|error| rejects_version(&error, "99.0.0")),
+            "{name}: the probe does not reach the version check"
+        );
+        let validator = jsonschema::validator_for(&subschema).expect("schema_version compiles");
+        let mut candidates = listed.clone();
+        candidates.extend([
+            format!("{major}.{}.0", minor + 1),
+            format!("{major}.{minor}.{}", patch + 1),
+            format!("{}.0.0", major + 1),
+        ]);
+        for version in candidates {
+            let accepted = match reader(&version) {
+                Ok(()) => true,
+                Err(error) => !rejects_version(&error, &version),
+            };
+            let in_schema = validator.is_valid(&Value::from(version.as_str()));
+            assert_eq!(in_schema, listed.contains(&version), "{name}: {version}");
+            assert_eq!(
+                accepted,
+                in_schema,
+                "{name}: {version}: {:?}",
+                reader(&version)
+            );
+        }
+    }
+}
+
+/// A `1.0.0` test plan of the `kernel` golden (`ShoppingCart`), in the shape
+/// `fslc testplan` prints, of one case.
+fn embedded_plan() -> Value {
+    let state = serde_json::json!({"stock": {"0": 0}, "cart": {"0": {"kind": "none"}}});
+    serde_json::json!({
+        "$schema": "https://fsl.dev/schemas/fslc/kernel/test-plan.v1.schema.json",
+        "schema_version": "1.0.0",
+        "kernel_schema_version": "1.0.0",
+        "result": "testplan",
+        "spec": "ShoppingCart",
+        "depth": 1,
+        "initial": state,
+        "formal_result": "not_run",
+        "assurance_effect": "none",
+        "oracle": {"producer": "fslc conformance", "evaluator_reimplemented": false},
+        "selection_coverage": {"vectors_available": 2, "vectors_selected": 1, "uncovered": ["v1"]},
+        "do_not_assume": [
+            "not proof of implementation correctness",
+            "not exhaustive beyond the declared depth and finite scope",
+            "selection coverage is not completeness",
+            "does not replace verify, induction, replay, or refinement"
+        ],
+        "layer_selection": {"requirement": "same layer"},
+        "cases": [{
+            "name": "accept_checkout",
+            "setup": [],
+            "target": {"action": "checkout", "params": {"u": 0}, "expected": state},
+            "expected": {"outcome_kind": "ok", "state": state},
+            "source_vector": {"state": "s0", "action": {"name": "checkout", "params": {"u": 0}}}
+        }],
+        "fsl": "1.0"
+    })
+}
+
+fn test_plan_validator() -> jsonschema::Validator {
+    jsonschema::validator_for(&schema("test-plan.v1.schema.json"))
+        .expect("test-plan schema compiles")
+}
+
+/// `testgen-input.v1` embeds only a `1.0.0` test plan (ymm-oss/fsl#2093). A
+/// golden input that embeds a valid `1.1.0` plan, the plan of a focus, is
+/// rejected by the schema at `/test_plan/schema_version`, and by the reader
+/// (which, as fsl's embedded check, refuses the root field `focus` before it
+/// reaches the version); the same golden with the `1.0.0` plan is accepted by
+/// both.
+#[test]
+fn a_golden_input_embedding_a_focused_plan_is_rejected() {
+    let validator = validator();
+    let golden = cases()
+        .into_iter()
+        .find(|case| case.name == "kernel")
+        .expect("kernel case")
+        .document();
+
+    let mut unfocused = golden.clone();
+    unfocused["test_plan"] = embedded_plan();
+    assert_eq!(schema_errors(&validator, &unfocused), Vec::<String>::new());
+    assert!(fsl_testgen_core::TestgenInput::from_document(&unfocused).is_ok());
+
+    let mut plan = embedded_plan();
+    plan["schema_version"] = Value::from("1.1.0");
+    plan["focus"] =
+        serde_json::json!({"actions": ["checkout"], "requirements": [], "fallback": null});
+    plan["selection_coverage"]["excluded_by_focus"] = Value::from(1);
+    plan["do_not_assume"]
+        .as_array_mut()
+        .expect("do_not_assume")
+        .push(Value::from(
+            "a focused plan does not check the actions outside focus.actions",
+        ));
+    // A plan `fslc testplan --focus-action checkout` may print.
+    assert_eq!(
+        test_plan_validator()
+            .iter_errors(&plan)
+            .map(|error| error.to_string())
+            .collect::<Vec<_>>(),
+        Vec::<String>::new()
+    );
+    let mut focused = golden;
+    focused["test_plan"] = plan;
+    let errors = schema_errors(&validator, &focused);
+    assert!(
+        errors
+            .iter()
+            .any(|error| error.starts_with("/test_plan/schema_version: ")),
+        "{errors:?}"
+    );
+    assert_eq!(
+        fsl_testgen_core::TestgenInput::from_document(&focused).err(),
+        Some("unknown test-plan field 'focus'".to_owned())
+    );
+}
+
+/// The schema closes `selection_coverage` of an embedded plan where the
+/// reader does: a key besides `vectors_available`, `vectors_selected` and
+/// `uncovered` is rejected by both.
+#[test]
+fn an_extra_selection_coverage_field_is_rejected_by_schema_and_reader() {
+    let validator = validator();
+    let golden = cases()
+        .into_iter()
+        .find(|case| case.name == "kernel")
+        .expect("kernel case")
+        .document();
+    let mut unchanged = golden.clone();
+    unchanged["test_plan"] = embedded_plan();
+    assert_eq!(schema_errors(&validator, &unchanged), Vec::<String>::new());
+    for key in ["excluded_by_focus", "surprise"] {
+        let mut document = golden.clone();
+        document["test_plan"] = embedded_plan();
+        document["test_plan"]["selection_coverage"][key] = Value::from(0);
+        let errors = schema_errors(&validator, &document);
+        assert!(
+            !errors.is_empty()
+                && errors
+                    .iter()
+                    .all(|error| error.starts_with("/test_plan/selection_coverage")),
+            "{key}: {errors:?}"
+        );
+        assert_eq!(
+            fsl_testgen_core::TestgenInput::from_document(&document).err(),
+            Some(format!(
+                "unknown test-plan selection_coverage field '{key}'"
+            ))
+        );
+    }
 }
