@@ -56,6 +56,11 @@ jobs:
           cmp schemas/adapter-wire.v1.schema.json "$RUNNER_TEMP/fsl/schemas/fslc/adapter/adapter-wire.v1.schema.json"
       - name: fslc drive and the skill's every_transition.py through the wire hosts
         run: FSLC="$RUNNER_TEMP/fslc" FSL_ROOT="$RUNNER_TEMP/fsl" cargo test --locked --test wire_host -- --ignored
+      - name: The site, and its tutorial with the released fslc
+        run: |
+          cargo build --locked
+          scripts/check_site.py --fslc "$RUNNER_TEMP/fslc" --fsl-testgen target/debug/fsl-testgen \
+            --node-modules crates/fsl-testgen/tests/wire_host/node_modules
       - name: Compare with fslc testgen over specs/ and examples/
         run: |
           cargo build --locked

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fsl-testgen — 仕様から適合テストを作る</title>
+<meta name="description" content="FSL の仕様から、実装が仕様どおりに動くかを確かめるテストを生成します。">
+<link rel="alternate" hreflang="en" href="index.en.html">
+<link rel="stylesheet" href="assets/site.css">
+<script defer src="assets/site.js"></script>
+</head>
+<body id="top">
+<a class="skip" href="#main">本文へ</a>
+<header><div class="frame bar">
+<a class="brand" href="index.ja.html"><svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path fill="currentColor" d="M1 1h30v8H9v22H1zM13 13h14v6H13zM13 23h6v8h-6z"/></svg>fsl-testgen</a>
+<nav aria-label="主なページ"><a href="index.ja.html" aria-current="page">できること</a><a href="start.ja.html">最初のテスト</a><a href="adapters.ja.html">アダプターの書き方</a></nav>
+<div class="tools"><a class="locale" lang="en" hreflang="en" href="index.en.html">English</a>
+<a class="button" href="https://github.com/ymm-oss/fsl-testgen">GitHub ↗</a></div>
+</div></header>
+<main id="main" tabindex="-1" class="frame">
+<section class="hero">
+<div><div class="eyebrow">Conformance tests from FSL</div>
+<h1>そのコードは、<br>仕様どおりか？</h1>
+<p>FSL の仕様から、実装を確かめるテストを作ります。手で書くのは、テストと実装をつなぐ小さなアダプターだけです。</p>
+<div class="actions"><a class="button" href="start.ja.html">最初のテストを作る</a><a href="#limits">何が見つかり、何を見逃すか →</a></div></div>
+<div class="board">
+<div class="rule"><small>スタンプカードの合算</small><code>stamps.fsl</code></div>
+<div class="switch"><button aria-pressed="true" data-mode="suite">生成したテスト</button><button aria-pressed="false" data-mode="drive">fslc drive --depth 5</button></div>
+<div class="path"><span>赤に4個</span><span>青に1個</span><span>赤→青に合算</span></div>
+<div aria-live="polite">
+<div data-view="suite"><strong>✓ 4件すべて成功</strong><p>仕様が断る操作を、実装が受け付けています。このテストは、そこを試していません。</p></div>
+<div data-view="drive" hidden><strong>× unexpected_accept merge</strong><p>4個までのカードに5個分を合算でき、1個が消えます。仕様はこの合算を断ります。</p></div></div>
+<small>同じ実装、同じアダプターでの実際の結果です。</small></div>
+</section>
+<section class="paths"><h2 id="flow">使い方の流れ</h2>
+<ol class="flow"><li><strong>仕様を書く</strong><span>状態と操作、操作できる条件を FSL で書きます。</span></li><li><strong>テストを生成する</strong><span><code>fslc</code> が仕様を検証し、<code>fsl-testgen</code> がテストに変えます。</span></li><li><strong>実装につなぐ</strong><span>初期化、操作、状態の読み取りの3つを実装に対応させます。</span></li><li><strong>2通りで動かす</strong><span>普段のテストと <code>fslc drive</code> の両方で、同じアダプターを使います。</span></li></ol></section>
+<section class="paths"><h2 id="limits">何が見つかり、何を見逃すか</h2>
+<table><tr><th>実装の誤り</th><th>生成したテスト</th><th><code>fslc drive</code></th></tr><tr><td>状態の更新を忘れた</td><td>見つかる（その操作を通る場合）</td><td>見つかる</td></tr><tr><td>断るべき操作を受け付ける</td><td>仕様に <code>forbidden</code> の例がなければ、見逃す</td><td>見つかる（<code>--depth</code> の範囲内）</td></tr><tr><td><code>--depth</code> より先でだけ起きる</td><td>見逃すことがある</td><td>見逃すことがある</td></tr><tr><td>同時実行、処理の途中での停止</td><td>確かめない</td><td>確かめない</td></tr></table>
+<p>どちらも有限回の実行です。成功しても、実装の正しさの証明にはなりません。<code>fslc drive</code> が既定で試す手順は一部だけです。小さな仕様なら、<a href="start.ja.html#every">すべての手順を試せます</a>。</p></section>
+<section class="paths"><h2 id="targets">対応する言語</h2>
+<table><tr><th>言語</th><th>テスト</th><th><code>--target</code></th><th><code>fslc drive</code> への接続</th></tr><tr><td>TypeScript</td><td>Vitest</td><td><code>vitest</code></td><td>自動生成（<code>--wire-host</code>）</td></tr><tr><td>Python</td><td>pytest</td><td><code>pytest</code></td><td>自動生成（<code>--wire-host</code>）</td></tr><tr><td>Swift</td><td>Swift Testing</td><td><code>swift</code></td><td><a href="adapters.ja.html#process">自分で書く</a></td></tr><tr><td>Kotlin</td><td>kotlin.test</td><td><code>kotlin</code></td><td><a href="adapters.ja.html#process">自分で書く</a></td></tr><tr><td>Dart</td><td>package:test</td><td><code>dart</code></td><td><a href="adapters.ja.html#process">自分で書く</a></td></tr><tr><td>PHP</td><td>PHPUnit</td><td><code>phpunit</code></td><td><a href="adapters.ja.html#process">自分で書く</a></td></tr></table>
+<p>ほかのテストフレームワークには、<a href="https://github.com/ymm-oss/fsl-testgen/blob/main/docs/PLUGIN.md">プラグイン</a>で対応できます。</p></section>
+<section class="paths"><h2 id="next">次に読むもの</h2><div class="steps two"><div><h3><a href="start.ja.html">最初のテスト →</a></h3><p>スタンプカードの実装から、実際に不具合を1つ見つけます。</p></div><div><h3><a href="adapters.ja.html">アダプターの書き方 →</a></h3><p>守ること、値の対応、サービスやコマンドのつなぎ方です。</p></div><div><h3><a href="https://fsl-lang.gitlab.io/fsl/intro/learn.ja.html">FSL を学ぶ →</a></h3><p>仕様の書き方は、FSL のサイトで学べます。</p></div><div><h3><a href="https://github.com/ymm-oss/fsl-testgen#agent-skill">AI エージェントに任せる →</a></h3><p>リリースには、テスト作りからアダプター、確認までを教えるスキルが付いています。</p></div></div></section>
+</main>
+<footer id="directory"><div class="frame">
+<div class="directory"><div><strong>fsl-testgen</strong><a href="index.ja.html" aria-current="page">できること</a><a href="start.ja.html">最初のテスト</a><a href="adapters.ja.html">アダプターの書き方</a></div>
+<div><strong>詳しい仕様</strong><a href="https://github.com/ymm-oss/fsl-testgen#command-line">コマンドとエラー</a><a href="https://github.com/ymm-oss/fsl-testgen/blob/main/docs/WIRE-HOST.md">wire host の決まり</a><a href="https://github.com/ymm-oss/fsl-testgen/blob/main/docs/PLUGIN.md">プラグインの作り方</a></div>
+<div><strong>FSL</strong><a href="https://fsl-lang.gitlab.io/fsl/intro/index.ja.html">FSL のサイト</a><a href="https://fsl-lang.gitlab.io/fsl/intro/learn.ja.html">最初の仕様を書く</a><a href="https://fsl-lang.gitlab.io/fsl/intro/setup.ja.html">fslc のインストール</a></div></div>
+<div class="foot"><strong>fsl-testgen</strong><a href="https://github.com/ymm-oss/fsl-testgen/releases">リリース ↗</a><a href="https://github.com/ymm-oss/fsl-testgen/issues">質問・不具合 ↗</a><span>Apache-2.0</span></div>
+</div></footer>
+</body>
+</html>

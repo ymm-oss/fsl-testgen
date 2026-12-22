@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your first suite — fsl-testgen</title>
+<meta name="description" content="Find a defect that the generated tests miss, in a small TypeScript program.">
+<link rel="alternate" hreflang="ja" href="start.ja.html">
+<link rel="stylesheet" href="assets/site.css">
+<script defer src="assets/site.js"></script>
+</head>
+<body id="top">
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="frame bar">
+<a class="brand" href="index.en.html"><svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path fill="currentColor" d="M1 1h30v8H9v22H1zM13 13h14v6H13zM13 23h6v8h-6z"/></svg>fsl-testgen</a>
+<nav aria-label="Main pages"><a href="index.en.html">What it does</a><a href="start.en.html" aria-current="page">Your first suite</a><a href="adapters.en.html">Writing an adapter</a></nav>
+<div class="tools"><a class="locale" lang="ja" hreflang="ja" href="start.ja.html">日本語</a>
+<a class="button" href="https://github.com/ymm-oss/fsl-testgen">GitHub ↗</a></div>
+</div></header>
+<main id="main" tabindex="-1" class="frame">
+<div class="reading"><article><div class="eyebrow">fsl-testgen / Your first suite</div><h1>Your first suite</h1>
+<p>Starting from the spec of a cafe's stamp cards, you generate a suite and find one defect in the implementation. The generated suite passes; <code>fslc drive</code> finds the defect.</p>
+<details class="local-toc"><summary>On this page</summary><a href="#prepare">What you need</a><a href="#spec">1. Read the spec</a><a href="#code">2. Read the implementation</a><a href="#generate">3. Generate the suite</a><a href="#connect">4. Connect the implementation</a><a href="#suite">5. Run the suite</a><a href="#drive">6. Run fslc drive</a><a href="#every">7. Try every step</a><a href="#fix">8. Fix it and check again</a><a href="#after">After this</a></details>
+<h2 id="prepare">What you need</h2>
+<ul><li><a href="https://fsl-lang.gitlab.io/fsl/intro/setup.en.html"><code>fslc</code></a> 5.5.0 or later</li><li><a href="https://github.com/ymm-oss/fsl-testgen#installing"><code>fsl-testgen</code></a> 0.2.0 or later</li><li>Node.js 22 or later, and Python 3 for one of the last steps</li></ul>
+<p>The example is in <a href="https://github.com/ymm-oss/fsl-testgen/tree/main/examples/stamps"><code>examples/stamps</code></a> of the repository.</p>
+<pre><code>git clone https://github.com/ymm-oss/fsl-testgen.git
+cd fsl-testgen/examples/stamps
+npm install</code></pre>
+<h2 id="spec">1. Read the spec</h2>
+<p>There are two cards, and a card holds up to four stamps. <code>requires</code> says when an action is allowed. When it does not hold, the action must be refused.</p>
+<pre><code data-file="stamps.fsl" data-source="examples/stamps/stamps.fsl">// Stamp cards of a cafe. Four stamps make a free drink.
+spec StampCards {
+  type Card = 0..1
+  type Count = 0..4
+
+  state { stamps: Map&lt;Card, Count&gt; }
+  init  { forall c: Card { stamps[c] = 0 } }
+
+  action buy(c: Card) {
+    requires stamps[c] &lt; 4
+    stamps[c] = stamps[c] + 1
+  }
+
+  action redeem(c: Card) {
+    requires stamps[c] == 4
+    stamps[c] = 0
+  }
+
+  // Move every stamp of src onto dst. They must fit on one card.
+  action merge(src: Card, dst: Card) {
+    requires src != dst
+    requires stamps[src] &gt; 0
+    requires stamps[src] + stamps[dst] &lt;= 4
+    forall c: Card { stamps[c] = if c == dst then stamps[src] + stamps[dst] else 0 }
+  }
+}</code></pre>
+<h2 id="code">2. Read the implementation</h2>
+<p>This is the code to check. It has one defect.</p>
+<pre><code data-file="src/cards.ts" data-source="examples/stamps/src/cards.ts">export class Refused extends Error {}
+
+const FULL = 4;
+
+/** The stamp cards of one customer, by name. */
+export class StampCards {
+  private stamps = new Map&lt;string, number&gt;();
+
+  constructor(names: string[]) {
+    for (const name of names) this.stamps.set(name, 0);
+  }
+
+  count(name: string): number {
+    const count = this.stamps.get(name);
+    if (count === undefined) throw new RangeError(`no card ${name}`);
+    return count;
+  }
+
+  buy(name: string): void {
+    if (this.count(name) &gt;= FULL) throw new Refused("the card is full");
+    this.stamps.set(name, this.count(name) + 1);
+  }
+
+  redeem(name: string): void {
+    if (this.count(name) &lt; FULL) throw new Refused("the card is not full");
+    this.stamps.set(name, 0);
+  }
+
+  merge(from: string, onto: string): void {
+    if (from === onto || this.count(from) === 0) throw new Refused("nothing to merge");
+    if (this.count(onto) &gt;= FULL) throw new Refused("the card is full");
+    this.stamps.set(onto, Math.min(this.count(from) + this.count(onto), FULL));
+    this.stamps.set(from, 0);
+  }
+}</code></pre>
+<h2 id="generate">3. Generate the suite</h2>
+<pre><code>mkdir -p tests
+fslc testgen-input stamps.fsl |
+  fsl-testgen generate --target vitest --wire-host --out-dir tests</code></pre>
+<p>This writes two files to <code>tests/</code>:</p>
+<ul><li><code>conformance.test.ts</code>, the Vitest suite</li><li><code>wire_host.mjs</code>, which lets <code>fslc drive</code> use the same adapter. You do not edit it.</li></ul>
+<p>If you run <code>npx vitest run</code> now, all 4 tests fail with "adapter not wired". That is correct: nothing is connected yet.</p>
+<h2 id="connect">4. Connect the implementation</h2>
+<p>The example includes the adapter. <code>step</code> only calls the action, and <code>observe</code> only reads the state from the implementation. The conditions of the spec do not belong here.</p>
+<pre><code data-file="tests/stamps-adapter.ts" data-source="examples/stamps/tests/stamps-adapter.ts">import { Refused, StampCards } from "../src/cards";
+
+const NAMES = ["red", "blue"]; // Card 0, 1
+
+function name(card: unknown): string {
+  const found = NAMES[card as number];
+  if (found === undefined) throw new Error(`not a Card: ${String(card)}`);
+  return found;
+}
+
+export function makeStampsAdapter() {
+  let cards = new StampCards(NAMES);
+  return {
+    reset() {
+      cards = new StampCards(NAMES);
+    },
+    step(action: string, params: Record&lt;string, unknown&gt;) {
+      try {
+        switch (action) {
+          case "buy": cards.buy(name(params.c)); break;
+          case "redeem": cards.redeem(name(params.c)); break;
+          case "merge": cards.merge(name(params.src), name(params.dst)); break;
+          default: throw new Error(`unknown action ${action}`);
+        }
+      } catch (error) {
+        if (error instanceof Refused) return { ok: false, kind: "requires_failed" };
+        throw error;
+      }
+      return { ok: true };
+    },
+    observe() {
+      return { stamps: { "0": cards.count("red"), "1": cards.count("blue") } };
+    },
+  };
+}</code></pre>
+<p>In the generated <code>conformance.test.ts</code>, add the import and replace the body of <code>makeAdapter</code>:</p>
+<pre><code>import { makeStampsAdapter } from "./stamps-adapter";
+
+function makeAdapter(): Adapter {
+  return makeStampsAdapter();
+}</code></pre>
+<h2 id="suite">5. Run the suite</h2>
+<pre><code>npx vitest run</code></pre>
+<p>All 4 tests pass. That does not mean there is no defect. The spec has no example of a step that must be refused (<code>forbidden</code>), and without one the generated suite does not check refusals.</p>
+<h2 id="drive">6. Run fslc drive</h2>
+<p><code>fslc drive</code> also tries steps that must be refused. Run it with the defaults first:</p>
+<pre><code>fslc drive stamps.fsl --adapter-cmd node tests/wire_host.mjs</code></pre>
+<p>The result is <code>conformant</code>. By default it only tries states up to 4 steps away, and it takes 5 steps to have more than four stamps in total.</p>
+<pre><code>fslc drive stamps.fsl --depth 5 --adapter-cmd node tests/wire_host.mjs</code></pre>
+<p>Now the result is <code>nonconformant</code>, with 6 failures. They all have the same cause:</p>
+<pre><code>"kind": "unexpected_accept",
+"action": "merge",
+"params": { "dst": 1, "src": 0 },
+"expected_outcome": "requires_failed"</code></pre>
+<p>The implementation accepted a <code>merge</code> that the spec refuses. It only checks whether the target card is full, so when you merge four stamps and one, the fifth is lost.</p>
+<blockquote>To choose <code>--depth</code>, count for each condition the steps to a state where that condition alone refuses, and use the largest number. Do not count the refused step itself.</blockquote>
+<h2 id="every">7. Try every step</h2>
+<p><code>fslc drive</code> does not try every step within the depth. The result lists the ones it left out in <code>selection_coverage.uncovered</code>. For a small spec, a script from this repository tries them all:</p>
+<pre><code>curl -fsSLO https://raw.githubusercontent.com/ymm-oss/fsl-testgen/v0.2.0/skills/fsl-testgen/scripts/every_transition.py
+fslc conformance stamps.fsl --depth 8 |
+  python3 every_transition.py node tests/wire_host.mjs</code></pre>
+<pre><code>200 of 200 transitions checked, 12 differ
+unexpected_accept merge: 12, for example buy(0) buy(0) buy(0) buy(0) buy(1) merge(1, 0)</code></pre>
+<p><code>merge(1, 0)</code> means <code>dst</code> 1 and <code>src</code> 0: parameters are in alphabetical order. With depth 9 the total is still 200, so this is every step the spec can reach.</p>
+<h2 id="fix">8. Fix it and check again</h2>
+<p>In <code>merge</code> in <code>src/cards.ts</code>, replace this line</p>
+<pre><code>if (this.count(onto) &gt;= FULL) throw new Refused("the card is full");</code></pre>
+<p>with one that checks the total:</p>
+<pre><code>if (this.count(from) + this.count(onto) &gt; FULL) throw new Refused("too many stamps");</code></pre>
+<p>Run <code>fslc drive</code> and the script again. No difference is left.</p>
+<h2 id="after">After this</h2>
+<ul><li>To connect your own code, read <a href="adapters.en.html">Writing an adapter</a>.</li><li>In CI, run both the suite and <code>fslc drive</code>. When the spec changes, generate the suite again.</li><li>Break the implementation in one place on purpose and see it fail. If nothing fails, the adapter is not running your code or the depth is too small.</li></ul><a class="top" href="#top">↑ Top</a></article><aside><b>On this page</b><a href="#prepare">What you need</a><a href="#spec">1. Read the spec</a><a href="#code">2. Read the implementation</a><a href="#generate">3. Generate the suite</a><a href="#connect">4. Connect the implementation</a><a href="#suite">5. Run the suite</a><a href="#drive">6. Run fslc drive</a><a href="#every">7. Try every step</a><a href="#fix">8. Fix it and check again</a><a href="#after">After this</a></aside></div>
+</main>
+<footer id="directory"><div class="frame">
+<div class="directory"><div><strong>fsl-testgen</strong><a href="index.en.html">What it does</a><a href="start.en.html" aria-current="page">Your first suite</a><a href="adapters.en.html">Writing an adapter</a></div>
+<div><strong>Reference</strong><a href="https://github.com/ymm-oss/fsl-testgen#command-line">Commands and errors</a><a href="https://github.com/ymm-oss/fsl-testgen/blob/main/docs/WIRE-HOST.md">The wire host</a><a href="https://github.com/ymm-oss/fsl-testgen/blob/main/docs/PLUGIN.md">Writing a plugin</a></div>
+<div><strong>FSL</strong><a href="https://fsl-lang.gitlab.io/fsl/intro/index.en.html">The FSL site</a><a href="https://fsl-lang.gitlab.io/fsl/intro/learn.en.html">Write a first spec</a><a href="https://fsl-lang.gitlab.io/fsl/intro/setup.en.html">Install fslc</a></div></div>
+<div class="foot"><strong>fsl-testgen</strong><a href="https://github.com/ymm-oss/fsl-testgen/releases">Releases ↗</a><a href="https://github.com/ymm-oss/fsl-testgen/issues">Questions and bugs ↗</a><span>Apache-2.0</span></div>
+</div></footer>
+</body>
+</html>

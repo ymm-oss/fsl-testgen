@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>アダプターの書き方 — fsl-testgen</title>
+<meta name="description" content="テストと実装をつなぐアダプターの決まりと、言語・対象ごとの書き方です。">
+<link rel="alternate" hreflang="en" href="adapters.en.html">
+<link rel="stylesheet" href="assets/site.css">
+<script defer src="assets/site.js"></script>
+</head>
+<body id="top">
+<a class="skip" href="#main">本文へ</a>
+<header><div class="frame bar">
+<a class="brand" href="index.ja.html"><svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path fill="currentColor" d="M1 1h30v8H9v22H1zM13 13h14v6H13zM13 23h6v8h-6z"/></svg>fsl-testgen</a>
+<nav aria-label="主なページ"><a href="index.ja.html">できること</a><a href="start.ja.html">最初のテスト</a><a href="adapters.ja.html" aria-current="page">アダプターの書き方</a></nav>
+<div class="tools"><a class="locale" lang="en" hreflang="en" href="adapters.en.html">English</a>
+<a class="button" href="https://github.com/ymm-oss/fsl-testgen">GitHub ↗</a></div>
+</div></header>
+<main id="main" tabindex="-1" class="frame">
+<div class="reading"><article><div class="eyebrow">fsl-testgen / アダプター</div><h1>アダプターの書き方</h1>
+<p>アダプターは、仕様の操作と状態を、実装の呼び出しに置き換えます。どの言語でも、役割は3つです。</p>
+<details class="local-toc"><summary>このページ</summary><a href="#rules">守ること</a><a href="#values">値の対応</a><a href="#typescript">TypeScript（Vitest）</a><a href="#python">Python（pytest）</a><a href="#others">Swift・Kotlin・Dart・PHP</a><a href="#targets">対象別のつなぎ方</a><a href="#process">fslc drive 用のプロセスを書く</a><a href="#trouble">うまくいかないとき</a></details>
+<table><tr><th>関数</th><th>すること</th><th>返すもの</th></tr><tr><td><code>reset()</code></td><td>実装を初期状態にする</td><td>なし</td></tr><tr><td><code>step(action, params)</code></td><td>操作を1つ実行する</td><td>受け付けたら <code>ok: true</code>、断られたら <code>ok: false</code></td></tr><tr><td><code>observe()</code></td><td>実装から状態を読む</td><td>仕様の状態項目すべて</td></tr></table>
+<h2 id="rules">守ること</h2>
+<ol><li><strong>仕様の条件を書かない。</strong>アダプターが先に断ると、実装の抜けが隠れます。</li>
+<li><strong>状態は実装から読む。</strong>アダプターが覚えた期待値を返してはいけません。送った入力と、実装の出力は持っていてかまいません。</li>
+<li><strong>断られたことは、実装の答えから判断する。</strong>実装が断るときの例外やエラーだけを <code>ok: false</code> に変え、それ以外の例外はそのまま失敗させます。</li>
+<li><strong>毎回、新しく始める。</strong><code>reset</code> で、前のテストの状態が残らないようにします。</li>
+<li><strong>読めない状態を、推測で埋めない。</strong>実装から読めない項目があれば、その項目は確かめられません。</li></ol>
+<h2 id="values">値の対応</h2>
+<table><tr><th>FSL</th><th>JSON・Python・TypeScript</th></tr><tr><td>整数、範囲型</td><td>整数（<code>1.0</code> は不可）</td></tr><tr><td>列挙型</td><td>名前の文字列</td></tr><tr><td><code>Option</code></td><td>値、または <code>null</code> / <code>None</code></td></tr><tr><td><code>Map</code></td><td>文字列のキーを持つオブジェクト。すべてのキーを含める</td></tr><tr><td><code>Seq</code>、<code>Set</code></td><td>配列</td></tr></table>
+<p>仕様の番号と実装の名前が違うときは、対応表を1か所に置きます。表にない値は、既定値に置き換えずエラーにします。ほかの言語の値は<a href="https://github.com/ymm-oss/fsl-testgen/blob/main/skills/fsl-testgen/references/adapters.md#values">一覧</a>にあります。</p>
+<h2 id="typescript">TypeScript（Vitest）</h2>
+<p>生成されたファイルの <code>makeAdapter()</code> から、自分のアダプターを返します。全体の手順は<a href="start.ja.html">最初のテスト</a>にあります。アダプターは同期関数でなければなりません。</p>
+<h2 id="python">Python（pytest）</h2>
+<pre><code data-file="tests/stamps_adapter.py" data-source="examples/stamps-python/tests/stamps_adapter.py">from cards import Refused, StampCards
+
+NAMES = ["red", "blue"]  # Card 0, 1
+
+
+class StampsAdapter:
+    def reset(self):
+        self.cards = StampCards(NAMES)
+
+    def step(self, action, params):
+        calls = {
+            "buy": lambda: self.cards.buy(NAMES[params["c"]]),
+            "redeem": lambda: self.cards.redeem(NAMES[params["c"]]),
+            "merge": lambda: self.cards.merge(NAMES[params["src"]], NAMES[params["dst"]]),
+        }
+        call = calls[action]  # an unknown action is a KeyError
+        try:
+            call()
+        except Refused:  # the implementation's own refusal, nothing wider
+            return {"ok": False, "kind": "requires_failed"}
+        return {"ok": True}
+
+    def observe(self):
+        return {"stamps": {str(i): self.cards.count(name) for i, name in enumerate(NAMES)}}</code></pre>
+<p>生成されたファイルの末尾に import を1行足すと、このクラスが使われます。次は<a href="https://github.com/ymm-oss/fsl-testgen/tree/main/examples/stamps-python"><code>examples/stamps-python</code></a> で動かす例です。</p>
+<pre><code>mkdir -p tests
+fslc testgen-input ../stamps/stamps.fsl |
+  fsl-testgen generate --target pytest --wire-host --out-dir tests
+echo 'from stamps_adapter import StampsAdapter as Adapter' &gt;&gt; tests/test_conformance.py
+PYTHONPATH=. python3 -m pytest tests
+PYTHONPATH=. fslc drive ../stamps/stamps.fsl --depth 8 --adapter-cmd python3 tests/wire_host.py</code></pre>
+<p><code>python3</code> は、pytest の入った Python にします。</p>
+<h2 id="others">Swift・Kotlin・Dart・PHP</h2>
+<p>生成されたファイルの <code>makeAdapter()</code> を、自分の実装に置き換えます。形は TypeScript と同じです。<code>fslc drive</code> につなぐには、<a href="#process">自分でプロセスを書きます</a>。</p>
+<h2 id="targets">対象別のつなぎ方</h2>
+<h3>データベースやサービス</h3>
+<p>起動は1回だけにし、<code>reset</code> でデータを初期状態に戻します。時計、乱数、自動採番の ID は固定します。非同期のクライアントは、生成したテストには直接つなげません。同期的に呼べる中心部をテストするか、<code>fslc drive</code> だけで確かめます。</p>
+<h3>コマンドラインのツール</h3>
+<p>実行のたびに終わるツールなら、入力を1つ足すたびに、最初から全部を渡して実行します。<code>observe</code> では、その出力から状態を読みます。</p>
+<h2 id="process">fslc drive 用のプロセスを書く</h2>
+<p><code>fslc drive</code> は、アダプターを別のプロセスとして起動し、標準入出力で1行に1つの JSON をやり取りします。<code>fslc drive</code> が送る行です。</p>
+<pre><code>{"type":"hello","protocol":"adapter-wire.v1","schema_version":"1.0.0", …}
+{"type":"reset"}
+{"type":"step","action":"buy","params":{"c":0}}
+{"type":"observe"}
+{"type":"bye"}</code></pre>
+<p>順に、次のように答えます。最後の <code>bye</code> には答えず、終了コード 0 で終わります。</p>
+<pre><code>{"type":"hello","protocol":"adapter-wire.v1","schema_version":"1.0.0"}
+{"ok":true}
+{"ok":true}
+{"state":{"stamps":{"0":1,"1":0}}}</code></pre>
+<p>例外が起きたら <code>{"error":{"message":"…"}}</code> と答えます。標準出力にはほかのものを書かず、1行ごとに flush します。そのまま使える例は<a href="https://github.com/ymm-oss/fsl-testgen/blob/main/skills/fsl-testgen/references/adapters.md#a-process-adapter">リポジトリの資料</a>にあります。</p>
+<h2 id="trouble">うまくいかないとき</h2>
+<table><tr><th>症状</th><th>まず見る所</th></tr><tr><td>「adapter not wired」</td><td>つなぐための編集が抜けている。または <code>reset</code> か <code>observe</code> が例外を出している</td></tr><tr><td>すべて最初の比較で失敗する</td><td><code>reset</code>、または <code>observe</code> の値の形</td></tr><tr><td>1つの項目だけがいつも違う</td><td>その項目の変換</td></tr><tr><td><code>adapter_unavailable</code></td><td>メッセージに原因が出る。Python では、pytest の有無と <code>PYTHONPATH</code></td></tr><tr><td><code>observation_ill_typed</code>、<code>protocol_violation</code></td><td>値の型、足りない項目、余分な項目</td></tr></table><a class="top" href="#top">↑ 先頭へ</a></article><aside><b>このページ</b><a href="#rules">守ること</a><a href="#values">値の対応</a><a href="#typescript">TypeScript（Vitest）</a><a href="#python">Python（pytest）</a><a href="#others">Swift・Kotlin・Dart・PHP</a><a href="#targets">対象別のつなぎ方</a><a href="#process">fslc drive 用のプロセスを書く</a><a href="#trouble">うまくいかないとき</a></aside></div>
+</main>
+<footer id="directory"><div class="frame">
+<div class="directory"><div><strong>fsl-testgen</strong><a href="index.ja.html">できること</a><a href="start.ja.html">最初のテスト</a><a href="adapters.ja.html" aria-current="page">アダプターの書き方</a></div>
+<div><strong>詳しい仕様</strong><a href="https://github.com/ymm-oss/fsl-testgen#command-line">コマンドとエラー</a><a href="https://github.com/ymm-oss/fsl-testgen/blob/main/docs/WIRE-HOST.md">wire host の決まり</a><a href="https://github.com/ymm-oss/fsl-testgen/blob/main/docs/PLUGIN.md">プラグインの作り方</a></div>
+<div><strong>FSL</strong><a href="https://fsl-lang.gitlab.io/fsl/intro/index.ja.html">FSL のサイト</a><a href="https://fsl-lang.gitlab.io/fsl/intro/learn.ja.html">最初の仕様を書く</a><a href="https://fsl-lang.gitlab.io/fsl/intro/setup.ja.html">fslc のインストール</a></div></div>
+<div class="foot"><strong>fsl-testgen</strong><a href="https://github.com/ymm-oss/fsl-testgen/releases">リリース ↗</a><a href="https://github.com/ymm-oss/fsl-testgen/issues">質問・不具合 ↗</a><span>Apache-2.0</span></div>
+</div></footer>
+</body>
+</html>
