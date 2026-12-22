@@ -54,7 +54,7 @@ jobs:
           python-version: "3.12"
       - run: python -m pip install pytest
       - name: Test
-        run: cargo test --release --locked --target ${{ matrix.target }}
+        run: cargo test --release --locked --no-fail-fast --target ${{ matrix.target }}
       - name: Build
         run: cargo build --release --locked --target ${{ matrix.target }} -p fsl-testgen
       - name: Package
