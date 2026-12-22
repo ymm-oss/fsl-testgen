@@ -128,7 +128,44 @@ export function makeCartAdapter() {
 }
 ```
 
+## Names and ids that differ from the spec
+
+The spec says printer `0` and `Busy`; the code says `"lp-east"` and
+`"printing"`. Keep one
+table for each kind of value, use it in both directions, and fail on anything
+that is not in it:
+
+```ts
+const PRINTERS = ["lp-east", "lp-west"]; // Printer 0, 1
+const STATUSES: Record<string, string> = { ready: "Idle", printing: "Busy", jam: "Broken" };
+
+function toSpec(table: Record<string, string>, value: string): string {
+  const found = table[value];
+  if (found === undefined) throw new Error(`not in the spec: ${value}`);
+  return found;
+}
+```
+
+An unknown value replaced by a default would hide a wrong state.
+
+## A command-line tool or a batch job
+
+It keeps no state between runs, so the state is what it answers for the input so
+far:
+
+- `step` adds one item to the input and runs the real tool on all of it.
+- `observe` reads the output of that run (counts, status, exit code).
+- If the spec has a "running" state, keep one process with its stdin open: it is
+  running while it has not exited.
+- Say in the report which fields are read directly and which are inferred.
+
 ## A service or a database
+
+The generated `Adapter` is synchronous in every target. If the client is
+asynchronous (`fetch` in TypeScript), connect the suite to the synchronous core
+of the application, or test over the network with `fslc drive` only: a process
+adapter can `await`.
+
 
 - Start it once and make `reset` restore the initial data; do not restart it for
   every test.
@@ -140,6 +177,23 @@ export function makeCartAdapter() {
 - Use a test instance. `reset` deletes data.
 - Fix the clock, random values and generated ids, or map them to the spec's
   values in one place.
+
+## Every transition
+
+`fslc drive` runs a selection. [scripts/every_transition.py](../scripts/every_transition.py)
+sends all transitions up to a depth to the same adapter command, whatever its
+language, and prints the steps that show each difference:
+
+```sh
+fslc conformance spec.fsl --depth 8 |
+  timeout 300 python3 path/to/skill/scripts/every_transition.py python3 tests/wire_host.py
+```
+
+It does not report transitions whose start state the implementation cannot
+reach as passed: they are listed as "not checked". Use it next to `fslc drive`,
+which also checks the shape of every answer. A `Set` must come back in the
+order `fslc conformance` prints; another order shows as a `state_mismatch` that
+is not one.
 
 ## A process adapter
 
@@ -159,6 +213,9 @@ line on stdin and stdout (`adapter-wire.v1`). Requests and answers alternate:
   `trans`, `ensures`. Send no other member.
 - Flush after every line, and write logs to stderr: anything else on stdout
   breaks the protocol.
+
+This one needs a runner that resolves imports without an extension and an ES
+module package (`"type": "module"`), such as `tsx`:
 
 ```ts
 // drive-adapter.ts: the adapter above, for `fslc drive`

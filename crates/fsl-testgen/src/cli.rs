@@ -413,6 +413,15 @@ fn dispatch(
 ) -> Result<u8, Failure> {
     let io = |error: std::io::Error| failure(FailureKind::Io, format!("cannot write: {error}"));
     match arguments.split_first() {
+        Some((command, rest))
+            if ["generate", "plugin-check", "targets"].contains(&command.as_str())
+                && rest
+                    .first()
+                    .is_some_and(|flag| flag == "--help" || flag == "-h") =>
+        {
+            writeln!(stdout, "{USAGE}").map_err(io)?;
+            Ok(0)
+        }
         Some((command, rest)) if command == "generate" => {
             generate(rest, stdin, stdout, stderr).map(|()| 0)
         }

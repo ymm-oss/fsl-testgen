@@ -32,6 +32,18 @@ fn targets_lists_the_built_in_targets() {
 }
 
 #[test]
+fn help_after_a_command_prints_the_usage() {
+    for command in ["generate", "plugin-check", "targets"] {
+        for flag in ["--help", "-h"] {
+            let output = run(&[command, flag], "");
+            assert_eq!(output.status.code(), Some(0), "{command} {flag}");
+            let text = String::from_utf8_lossy(&output.stdout);
+            assert!(text.starts_with("usage: fsl-testgen generate"), "{text}");
+        }
+    }
+}
+
+#[test]
 fn usage_errors_exit_2() {
     for (args, needle) in [
         (&[][..], "usage: fsl-testgen generate"),
