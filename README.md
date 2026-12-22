@@ -44,6 +44,17 @@ with `curl` runs; one downloaded with a browser is blocked until you run
 You also need [`fslc`](https://gitlab.com/fsl-lang/fsl), which writes the
 document `fsl-testgen` reads.
 
+### Agent skill
+
+[`skills/fsl-testgen/`](skills/fsl-testgen/SKILL.md) teaches a coding agent to
+generate a suite, write its adapter and run it through `fslc drive`. For Claude
+Code, unpack it from the release into your skills directory:
+
+```sh
+mkdir -p ~/.claude/skills
+curl -fsSL https://github.com/ymm-oss/fsl-testgen/releases/latest/download/fsl-testgen-skill.tar.gz | tar -xz -C ~/.claude/skills
+```
+
 ## Targets
 
 | Target | Framework | `--allow-unwired` |

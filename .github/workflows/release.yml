@@ -97,10 +97,12 @@ jobs:
             --target x86_64-pc-windows-msvc > dist/THIRD-PARTY-LICENSES.txt
           # The Rust standard library and what it links, as Rust ships it.
           cp "$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html" dist/RUST-LIBRARY-LICENSES.html
+          tar -czf dist/fsl-testgen-skill.tar.gz -C skills fsl-testgen
           cd dist
+          sha256sum fsl-testgen-skill.tar.gz > fsl-testgen-skill.tar.gz.sha256
           sha256sum -c ./*.sha256
           ls -l
-          test "$(ls | wc -l)" = 12
+          test "$(ls | wc -l)" = 14
       - uses: actions/upload-artifact@v4
         with:
           name: release-unit

@@ -18,6 +18,8 @@ Everything in this repository is public and written in English.
   [PYTEST.md](docs/PYTEST.md) (how the pytest suite differs from fslc's),
   [WIRE-HOST.md](docs/WIRE-HOST.md) (the host that puts a suite's adapter on
   `adapter-wire.v1`).
+- `skills/fsl-testgen/` — the agent skill, shipped with each release. Update it
+  when the command line, the adapter interface or the wire host changes.
 - `schemas/` — the vendored contract schemas ([schemas/README.md](schemas/README.md)).
 - `tests/golden/` — checked-in inputs and expected outputs.
 - `scripts/` — the golden generator and the comparison with `fslc`.
