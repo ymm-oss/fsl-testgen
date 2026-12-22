@@ -3,3 +3,10 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 node_modules/
+
+# Generated in the examples by following the tutorial
+/examples/*/node_modules
+/examples/*/package-lock.json
+/examples/*/tests/conformance.test.ts
+/examples/*/tests/test_conformance.py
+/examples/*/tests/wire_host.*

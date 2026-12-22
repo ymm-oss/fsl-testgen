@@ -20,9 +20,16 @@ Everything in this repository is public and written in English.
   `adapter-wire.v1`).
 - `skills/fsl-testgen/` — the agent skill, shipped with each release. Update it
   when the command line, the adapter interface or the wire host changes.
+- `site/` — the published guide, plain HTML in English and Japanese. Edit both
+  languages; `scripts/check_site.py` compares them.
+- `examples/stamps/`, `examples/stamps-python/` — the projects the guide shows.
+  `examples/stamps/src/cards.ts` has a defect on purpose. When a file changes,
+  copy it into the pages; `scripts/check_site.py` follows the tutorial and
+  compares every result the pages state.
 - `schemas/` — the vendored contract schemas ([schemas/README.md](schemas/README.md)).
 - `tests/golden/` — checked-in inputs and expected outputs.
-- `scripts/` — the golden generator and the comparison with `fslc`.
+- `scripts/` — the golden generator, the comparison with `fslc` and the check of
+  the site.
 
 ## Checks
 

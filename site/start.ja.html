@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>最初のテスト — fsl-testgen</title>
+<meta name="description" content="小さな TypeScript の実装から、テストで見逃した不具合を見つけます。">
+<link rel="alternate" hreflang="en" href="start.en.html">
+<link rel="stylesheet" href="assets/site.css">
+<script defer src="assets/site.js"></script>
+</head>
+<body id="top">
+<a class="skip" href="#main">本文へ</a>
+<header><div class="frame bar">
+<a class="brand" href="index.ja.html"><svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path fill="currentColor" d="M1 1h30v8H9v22H1zM13 13h14v6H13zM13 23h6v8h-6z"/></svg>fsl-testgen</a>
+<nav aria-label="主なページ"><a href="index.ja.html">できること</a><a href="start.ja.html" aria-current="page">最初のテスト</a><a href="adapters.ja.html">アダプターの書き方</a></nav>
+<div class="tools"><a class="locale" lang="en" hreflang="en" href="start.en.html">English</a>
+<a class="button" href="https://github.com/ymm-oss/fsl-testgen">GitHub ↗</a></div>
+</div></header>
+<main id="main" tabindex="-1" class="frame">
+<div class="reading"><article><div class="eyebrow">fsl-testgen / 最初のテスト</div><h1>最初のテストを作る</h1>
+<p>喫茶店のスタンプカードを題材に、仕様からテストを作り、実装の不具合を1つ見つけます。生成したテストは成功しますが、<code>fslc drive</code> で不具合が見つかります。</p>
+<details class="local-toc"><summary>このページ</summary><a href="#prepare">用意するもの</a><a href="#spec">1. 仕様を読む</a><a href="#code">2. 実装を読む</a><a href="#generate">3. テストを生成する</a><a href="#connect">4. 実装につなぐ</a><a href="#suite">5. テストを動かす</a><a href="#drive">6. fslc drive で動かす</a><a href="#every">7. すべての手順を試す</a><a href="#fix">8. 直して確かめる</a><a href="#after">このあと</a></details>
+<h2 id="prepare">用意するもの</h2>
+<ul><li><a href="https://fsl-lang.gitlab.io/fsl/intro/setup.ja.html"><code>fslc</code></a> 5.5.0 以降</li><li><a href="https://github.com/ymm-oss/fsl-testgen#installing"><code>fsl-testgen</code></a> 0.2.0 以降</li><li>Node.js 22 以降と、手順の最後で使う Python 3</li></ul>
+<p>題材は<a href="https://github.com/ymm-oss/fsl-testgen/tree/main/examples/stamps">リポジトリの <code>examples/stamps</code></a> にあります。</p>
+<pre><code>git clone https://github.com/ymm-oss/fsl-testgen.git
+cd fsl-testgen/examples/stamps
+npm install</code></pre>
+<h2 id="spec">1. 仕様を読む</h2>
+<p>カードは2枚、スタンプは1枚に4個までです。<code>requires</code> は、その操作ができる条件です。条件を満たさない操作は、断らなければなりません。</p>
+<pre><code data-file="stamps.fsl" data-source="examples/stamps/stamps.fsl">// Stamp cards of a cafe. Four stamps make a free drink.
+spec StampCards {
+  type Card = 0..1
+  type Count = 0..4
+
+  state { stamps: Map&lt;Card, Count&gt; }
+  init  { forall c: Card { stamps[c] = 0 } }
+
+  action buy(c: Card) {
+    requires stamps[c] &lt; 4
+    stamps[c] = stamps[c] + 1
+  }
+
+  action redeem(c: Card) {
+    requires stamps[c] == 4
+    stamps[c] = 0
+  }
+
+  // Move every stamp of src onto dst. They must fit on one card.
+  action merge(src: Card, dst: Card) {
+    requires src != dst
+    requires stamps[src] &gt; 0
+    requires stamps[src] + stamps[dst] &lt;= 4
+    forall c: Card { stamps[c] = if c == dst then stamps[src] + stamps[dst] else 0 }
+  }
+}</code></pre>
+<h2 id="code">2. 実装を読む</h2>
+<p>確かめたい実装です。不具合が1つあります。</p>
+<pre><code data-file="src/cards.ts" data-source="examples/stamps/src/cards.ts">export class Refused extends Error {}
+
+const FULL = 4;
+
+/** The stamp cards of one customer, by name. */
+export class StampCards {
+  private stamps = new Map&lt;string, number&gt;();
+
+  constructor(names: string[]) {
+    for (const name of names) this.stamps.set(name, 0);
+  }
+
+  count(name: string): number {
+    const count = this.stamps.get(name);
+    if (count === undefined) throw new RangeError(`no card ${name}`);
+    return count;
+  }
+
+  buy(name: string): void {
+    if (this.count(name) &gt;= FULL) throw new Refused("the card is full");
+    this.stamps.set(name, this.count(name) + 1);
+  }
+
+  redeem(name: string): void {
+    if (this.count(name) &lt; FULL) throw new Refused("the card is not full");
+    this.stamps.set(name, 0);
+  }
+
+  merge(from: string, onto: string): void {
+    if (from === onto || this.count(from) === 0) throw new Refused("nothing to merge");
+    if (this.count(onto) &gt;= FULL) throw new Refused("the card is full");
+    this.stamps.set(onto, Math.min(this.count(from) + this.count(onto), FULL));
+    this.stamps.set(from, 0);
+  }
+}</code></pre>
+<h2 id="generate">3. テストを生成する</h2>
+<pre><code>mkdir -p tests
+fslc testgen-input stamps.fsl |
+  fsl-testgen generate --target vitest --wire-host --out-dir tests</code></pre>
+<p><code>tests/</code> に2つのファイルができます。</p>
+<ul><li><code>conformance.test.ts</code>：Vitest のテスト</li><li><code>wire_host.mjs</code>：同じアダプターを <code>fslc drive</code> で使うための部品。編集は不要です。</li></ul>
+<p>この時点で <code>npx vitest run</code> を動かすと、4件すべてが「adapter not wired」で失敗します。まだ実装につないでいないので、これが正しい結果です。</p>
+<h2 id="connect">4. 実装につなぐ</h2>
+<p>アダプターは題材に入っています。<code>step</code> は操作を呼ぶだけ、<code>observe</code> は実装から状態を読むだけです。仕様の条件は、ここには書きません。</p>
+<pre><code data-file="tests/stamps-adapter.ts" data-source="examples/stamps/tests/stamps-adapter.ts">import { Refused, StampCards } from "../src/cards";
+
+const NAMES = ["red", "blue"]; // Card 0, 1
+
+function name(card: unknown): string {
+  const found = NAMES[card as number];
+  if (found === undefined) throw new Error(`not a Card: ${String(card)}`);
+  return found;
+}
+
+export function makeStampsAdapter() {
+  let cards = new StampCards(NAMES);
+  return {
+    reset() {
+      cards = new StampCards(NAMES);
+    },
+    step(action: string, params: Record&lt;string, unknown&gt;) {
+      try {
+        switch (action) {
+          case "buy": cards.buy(name(params.c)); break;
+          case "redeem": cards.redeem(name(params.c)); break;
+          case "merge": cards.merge(name(params.src), name(params.dst)); break;
+          default: throw new Error(`unknown action ${action}`);
+        }
+      } catch (error) {
+        if (error instanceof Refused) return { ok: false, kind: "requires_failed" };
+        throw error;
+      }
+      return { ok: true };
+    },
+    observe() {
+      return { stamps: { "0": cards.count("red"), "1": cards.count("blue") } };
+    },
+  };
+}</code></pre>
+<p>生成した <code>conformance.test.ts</code> に import を1行足し、<code>makeAdapter</code> の中身を置き換えます。</p>
+<pre><code>import { makeStampsAdapter } from "./stamps-adapter";
+
+function makeAdapter(): Adapter {
+  return makeStampsAdapter();
+}</code></pre>
+<h2 id="suite">5. テストを動かす</h2>
+<pre><code>npx vitest run</code></pre>
+<p>4件すべて成功します。ただし、不具合が無いとは言えません。この仕様には、断られるべき操作の例（<code>forbidden</code>）がありません。その場合、生成したテストは「断るべき操作を断るか」を確かめません。</p>
+<h2 id="drive">6. fslc drive で動かす</h2>
+<p><code>fslc drive</code> は、断るべき操作も試します。まず、既定のまま動かします。</p>
+<pre><code>fslc drive stamps.fsl --adapter-cmd node tests/wire_host.mjs</code></pre>
+<p>結果は <code>conformant</code>（適合）です。既定では、4手進んだ状態までしか試さないためです。合計が4個を超える組み合わせには、5手かかります。</p>
+<pre><code>fslc drive stamps.fsl --depth 5 --adapter-cmd node tests/wire_host.mjs</code></pre>
+<p>今度は <code>nonconformant</code>（不適合）になり、6件の失敗が出ます。原因はどれも同じです。</p>
+<pre><code>"kind": "unexpected_accept",
+"action": "merge",
+"params": { "dst": 1, "src": 0 },
+"expected_outcome": "requires_failed"</code></pre>
+<p>仕様が断る <code>merge</code> を、実装が受け付けました。実装は、合算先が満杯かどうかしか見ていません。そのため、4個と1個を合算すると、5個目が消えます。</p>
+<blockquote><code>--depth</code> は、条件ごとに「その条件だけで断る状態」まで何手かかるかを数え、一番大きい数にします。断られる操作そのものは数えません。</blockquote>
+<h2 id="every">7. すべての手順を試す</h2>
+<p><code>fslc drive</code> は、範囲内の手順をすべて試すわけではありません。選ばなかった手順は、結果の <code>selection_coverage.uncovered</code> に並びます。小さな仕様なら、付属のスクリプトで全部を試せます。</p>
+<pre><code>curl -fsSLO https://raw.githubusercontent.com/ymm-oss/fsl-testgen/v0.2.0/skills/fsl-testgen/scripts/every_transition.py
+fslc conformance stamps.fsl --depth 8 |
+  python3 every_transition.py node tests/wire_host.mjs</code></pre>
+<pre><code>200 of 200 transitions checked, 12 differ
+unexpected_accept merge: 12, for example buy(0) buy(0) buy(0) buy(0) buy(1) merge(1, 0)</code></pre>
+<p><code>merge(1, 0)</code> は <code>dst</code> が1、<code>src</code> が0です（引数は名前の順）。深さを9にしても、総数は200のままです。この仕様で起こりうる手順は、すべて試したことになります。</p>
+<h2 id="fix">8. 直して確かめる</h2>
+<p><code>src/cards.ts</code> の <code>merge</code> で、次の行を</p>
+<pre><code>if (this.count(onto) &gt;= FULL) throw new Refused("the card is full");</code></pre>
+<p>合計を確かめる行に置き換えます。</p>
+<pre><code>if (this.count(from) + this.count(onto) &gt; FULL) throw new Refused("too many stamps");</code></pre>
+<p><code>fslc drive</code> とスクリプトをもう一度動かすと、違いはなくなります。</p>
+<h2 id="after">このあと</h2>
+<ul><li>自分の実装につなぐときは、<a href="adapters.ja.html">アダプターの書き方</a>を読んでください。</li><li>CI では、テストと <code>fslc drive</code> の両方を動かします。仕様を変えたら、テストを生成し直します。</li><li>わざと実装を1か所壊し、失敗することも確かめてください。失敗しなければ、アダプターが実装を動かしていないか、深さが足りません。</li></ul><a class="top" href="#top">↑ 先頭へ</a></article><aside><b>このページ</b><a href="#prepare">用意するもの</a><a href="#spec">1. 仕様を読む</a><a href="#code">2. 実装を読む</a><a href="#generate">3. テストを生成する</a><a href="#connect">4. 実装につなぐ</a><a href="#suite">5. テストを動かす</a><a href="#drive">6. fslc drive で動かす</a><a href="#every">7. すべての手順を試す</a><a href="#fix">8. 直して確かめる</a><a href="#after">このあと</a></aside></div>
+</main>
+<footer id="directory"><div class="frame">
+<div class="directory"><div><strong>fsl-testgen</strong><a href="index.ja.html">できること</a><a href="start.ja.html" aria-current="page">最初のテスト</a><a href="adapters.ja.html">アダプターの書き方</a></div>
+<div><strong>詳しい仕様</strong><a href="https://github.com/ymm-oss/fsl-testgen#command-line">コマンドとエラー</a><a href="https://github.com/ymm-oss/fsl-testgen/blob/main/docs/WIRE-HOST.md">wire host の決まり</a><a href="https://github.com/ymm-oss/fsl-testgen/blob/main/docs/PLUGIN.md">プラグインの作り方</a></div>
+<div><strong>FSL</strong><a href="https://fsl-lang.gitlab.io/fsl/intro/index.ja.html">FSL のサイト</a><a href="https://fsl-lang.gitlab.io/fsl/intro/learn.ja.html">最初の仕様を書く</a><a href="https://fsl-lang.gitlab.io/fsl/intro/setup.ja.html">fslc のインストール</a></div></div>
+<div class="foot"><strong>fsl-testgen</strong><a href="https://github.com/ymm-oss/fsl-testgen/releases">リリース ↗</a><a href="https://github.com/ymm-oss/fsl-testgen/issues">質問・不具合 ↗</a><span>Apache-2.0</span></div>
+</div></footer>
+</body>
+</html>

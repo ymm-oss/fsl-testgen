@@ -1,0 +1,26 @@
+// Stamp cards of a cafe. Four stamps make a free drink.
+spec StampCards {
+  type Card = 0..1
+  type Count = 0..4
+
+  state { stamps: Map<Card, Count> }
+  init  { forall c: Card { stamps[c] = 0 } }
+
+  action buy(c: Card) {
+    requires stamps[c] < 4
+    stamps[c] = stamps[c] + 1
+  }
+
+  action redeem(c: Card) {
+    requires stamps[c] == 4
+    stamps[c] = 0
+  }
+
+  // Move every stamp of src onto dst. They must fit on one card.
+  action merge(src: Card, dst: Card) {
+    requires src != dst
+    requires stamps[src] > 0
+    requires stamps[src] + stamps[dst] <= 4
+    forall c: Card { stamps[c] = if c == dst then stamps[src] + stamps[dst] else 0 }
+  }
+}

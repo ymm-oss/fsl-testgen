@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fsl-testgen — conformance tests from a spec</title>
+<meta name="description" content="Generate tests from an FSL spec that check whether your implementation follows it.">
+<link rel="alternate" hreflang="ja" href="index.ja.html">
+<link rel="stylesheet" href="assets/site.css">
+<script defer src="assets/site.js"></script>
+</head>
+<body id="top">
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="frame bar">
+<a class="brand" href="index.en.html"><svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path fill="currentColor" d="M1 1h30v8H9v22H1zM13 13h14v6H13zM13 23h6v8h-6z"/></svg>fsl-testgen</a>
+<nav aria-label="Main pages"><a href="index.en.html" aria-current="page">What it does</a><a href="start.en.html">Your first suite</a><a href="adapters.en.html">Writing an adapter</a></nav>
+<div class="tools"><a class="locale" lang="ja" hreflang="ja" href="index.ja.html">日本語</a>
+<a class="button" href="https://github.com/ymm-oss/fsl-testgen">GitHub ↗</a></div>
+</div></header>
+<main id="main" tabindex="-1" class="frame">
+<section class="hero">
+<div><div class="eyebrow">Conformance tests from FSL</div>
+<h1>Does the code<br>follow the spec?</h1>
+<p>fsl-testgen turns an FSL spec into tests for your implementation. The only part you write is a small adapter that connects the two.</p>
+<div class="actions"><a class="button" href="start.en.html">Make your first suite</a><a href="#limits">What it finds and what it misses →</a></div></div>
+<div class="board">
+<div class="rule"><small>Merging stamp cards</small><code>stamps.fsl</code></div>
+<div class="switch"><button aria-pressed="true" data-mode="suite">Generated suite</button><button aria-pressed="false" data-mode="drive">fslc drive --depth 5</button></div>
+<div class="path"><span>4 on red</span><span>1 on blue</span><span>red → blue</span></div>
+<div aria-live="polite">
+<div data-view="suite"><strong>✓ All 4 tests pass</strong><p>The implementation accepts a step the spec refuses. The suite does not try that step.</p></div>
+<div data-view="drive" hidden><strong>× unexpected_accept merge</strong><p>Five stamps are merged onto a card that holds four, and one is lost. The spec refuses this merge.</p></div></div>
+<small>Actual results for one implementation and one adapter.</small></div>
+</section>
+<section class="paths"><h2 id="flow">How it works</h2>
+<ol class="flow"><li><strong>Write a spec</strong><span>Describe the state, the actions and when each action is allowed, in FSL.</span></li><li><strong>Generate the suite</strong><span><code>fslc</code> checks the spec and <code>fsl-testgen</code> renders it as tests.</span></li><li><strong>Connect your code</strong><span>Map three things to your implementation: reset, step and observe.</span></li><li><strong>Run it both ways</strong><span>Your test runner and <code>fslc drive</code> use the same adapter.</span></li></ol></section>
+<section class="paths"><h2 id="limits">What it finds and what it misses</h2>
+<table><tr><th>Mistake in the implementation</th><th>Generated suite</th><th><code>fslc drive</code></th></tr><tr><td>An update is missing</td><td>Found, if a test takes that step</td><td>Found</td></tr><tr><td>A step is accepted that should be refused</td><td>Missed, unless the spec has a <code>forbidden</code> example</td><td>Found, within <code>--depth</code></td></tr><tr><td>It only happens beyond <code>--depth</code></td><td>Can be missed</td><td>Can be missed</td></tr><tr><td>Concurrency, or a crash in the middle of a step</td><td>Not checked</td><td>Not checked</td></tr></table>
+<p>Both are finite runs. Passing does not prove that the implementation is correct. By default <code>fslc drive</code> tries only some of the steps; for a small spec you can <a href="start.en.html#every">try them all</a>.</p></section>
+<section class="paths"><h2 id="targets">Languages</h2>
+<table><tr><th>Language</th><th>Framework</th><th><code>--target</code></th><th>Connection to <code>fslc drive</code></th></tr><tr><td>TypeScript</td><td>Vitest</td><td><code>vitest</code></td><td>Generated (<code>--wire-host</code>)</td></tr><tr><td>Python</td><td>pytest</td><td><code>pytest</code></td><td>Generated (<code>--wire-host</code>)</td></tr><tr><td>Swift</td><td>Swift Testing</td><td><code>swift</code></td><td><a href="adapters.en.html#process">Write your own</a></td></tr><tr><td>Kotlin</td><td>kotlin.test</td><td><code>kotlin</code></td><td><a href="adapters.en.html#process">Write your own</a></td></tr><tr><td>Dart</td><td>package:test</td><td><code>dart</code></td><td><a href="adapters.en.html#process">Write your own</a></td></tr><tr><td>PHP</td><td>PHPUnit</td><td><code>phpunit</code></td><td><a href="adapters.en.html#process">Write your own</a></td></tr></table>
+<p>Other frameworks can be added with a <a href="https://github.com/ymm-oss/fsl-testgen/blob/main/docs/PLUGIN.md">plugin</a>.</p></section>
+<section class="paths"><h2 id="next">Read next</h2><div class="steps two"><div><h3><a href="start.en.html">Your first suite →</a></h3><p>Find a real defect in a small stamp card program.</p></div><div><h3><a href="adapters.en.html">Writing an adapter →</a></h3><p>The rules, how values map, and how to connect a service or a command.</p></div><div><h3><a href="https://fsl-lang.gitlab.io/fsl/intro/learn.en.html">Learn FSL →</a></h3><p>The FSL site teaches how to write a spec.</p></div><div><h3><a href="https://github.com/ymm-oss/fsl-testgen#agent-skill">Let an AI agent do it →</a></h3><p>Each release has a skill that teaches an agent to generate the suite, write the adapter and check it.</p></div></div></section>
+</main>
+<footer id="directory"><div class="frame">
+<div class="directory"><div><strong>fsl-testgen</strong><a href="index.en.html" aria-current="page">What it does</a><a href="start.en.html">Your first suite</a><a href="adapters.en.html">Writing an adapter</a></div>
+<div><strong>Reference</strong><a href="https://github.com/ymm-oss/fsl-testgen#command-line">Commands and errors</a><a href="https://github.com/ymm-oss/fsl-testgen/blob/main/docs/WIRE-HOST.md">The wire host</a><a href="https://github.com/ymm-oss/fsl-testgen/blob/main/docs/PLUGIN.md">Writing a plugin</a></div>
+<div><strong>FSL</strong><a href="https://fsl-lang.gitlab.io/fsl/intro/index.en.html">The FSL site</a><a href="https://fsl-lang.gitlab.io/fsl/intro/learn.en.html">Write a first spec</a><a href="https://fsl-lang.gitlab.io/fsl/intro/setup.en.html">Install fslc</a></div></div>
+<div class="foot"><strong>fsl-testgen</strong><a href="https://github.com/ymm-oss/fsl-testgen/releases">Releases ↗</a><a href="https://github.com/ymm-oss/fsl-testgen/issues">Questions and bugs ↗</a><span>Apache-2.0</span></div>
+</div></footer>
+</body>
+</html>

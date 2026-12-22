@@ -1,6 +1,8 @@
 # fsl-testgen
 
 Conformance-test generators for [FSL](https://gitlab.com/fsl-lang/fsl) specs.
+**[Guide and tutorial](https://ymm-oss.github.io/fsl-testgen/)** (English and
+Japanese).
 
 `fslc`, the FSL compiler, checks a spec and writes everything a test generator
 needs into one JSON document, `testgen-input.v1`. `fsl-testgen` turns that

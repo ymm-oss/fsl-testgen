@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Writing an adapter — fsl-testgen</title>
+<meta name="description" content="The rules for the adapter between the tests and your implementation, by language and by kind of system.">
+<link rel="alternate" hreflang="ja" href="adapters.ja.html">
+<link rel="stylesheet" href="assets/site.css">
+<script defer src="assets/site.js"></script>
+</head>
+<body id="top">
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="frame bar">
+<a class="brand" href="index.en.html"><svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path fill="currentColor" d="M1 1h30v8H9v22H1zM13 13h14v6H13zM13 23h6v8h-6z"/></svg>fsl-testgen</a>
+<nav aria-label="Main pages"><a href="index.en.html">What it does</a><a href="start.en.html">Your first suite</a><a href="adapters.en.html" aria-current="page">Writing an adapter</a></nav>
+<div class="tools"><a class="locale" lang="ja" hreflang="ja" href="adapters.ja.html">日本語</a>
+<a class="button" href="https://github.com/ymm-oss/fsl-testgen">GitHub ↗</a></div>
+</div></header>
+<main id="main" tabindex="-1" class="frame">
+<div class="reading"><article><div class="eyebrow">fsl-testgen / Adapters</div><h1>Writing an adapter</h1>
+<p>An adapter translates the actions and the state of the spec into calls to your implementation. It does three things in every language.</p>
+<details class="local-toc"><summary>On this page</summary><a href="#rules">Rules</a><a href="#values">Values</a><a href="#typescript">TypeScript (Vitest)</a><a href="#python">Python (pytest)</a><a href="#others">Swift, Kotlin, Dart, PHP</a><a href="#targets">Kinds of systems</a><a href="#process">Writing the process for fslc drive</a><a href="#trouble">When it does not work</a></details>
+<table><tr><th>Function</th><th>What it does</th><th>What it returns</th></tr><tr><td><code>reset()</code></td><td>Puts the implementation in its initial state</td><td>Nothing</td></tr><tr><td><code>step(action, params)</code></td><td>Runs one action</td><td><code>ok: true</code> if it was accepted, <code>ok: false</code> if it was refused</td></tr><tr><td><code>observe()</code></td><td>Reads the state from the implementation</td><td>Every state field of the spec</td></tr></table>
+<h2 id="rules">Rules</h2>
+<ol><li><strong>Do not write the conditions of the spec here.</strong> If the adapter refuses first, it hides a check that the implementation lacks.</li>
+<li><strong>Read the state from the implementation.</strong> Never return a value the adapter expects. It may keep the inputs it sent and the output it received.</li>
+<li><strong>Take refusals from the implementation.</strong> Turn only the exception or error it uses to refuse into <code>ok: false</code>. Let every other exception fail the test.</li>
+<li><strong>Start fresh every time.</strong> After <code>reset</code>, nothing of the previous test may remain.</li>
+<li><strong>Do not fill in what you cannot read.</strong> A field that the implementation does not expose is a field that is not checked.</li></ol>
+<h2 id="values">Values</h2>
+<table><tr><th>FSL</th><th>JSON, Python, TypeScript</th></tr><tr><td>Integer, range</td><td>An integer, never <code>1.0</code></td></tr><tr><td>Enum</td><td>The member's name as a string</td></tr><tr><td><code>Option</code></td><td>The value, or <code>null</code> / <code>None</code></td></tr><tr><td><code>Map</code></td><td>An object with string keys, one for every key</td></tr><tr><td><code>Seq</code>, <code>Set</code></td><td>An array</td></tr></table>
+<p>When the spec uses numbers and your code uses names, keep one table that maps them. Raise an error for a value that is not in it instead of using a default. <a href="https://github.com/ymm-oss/fsl-testgen/blob/main/skills/fsl-testgen/references/adapters.md#values">The full table</a> covers the other languages.</p>
+<h2 id="typescript">TypeScript (Vitest)</h2>
+<p>Return your adapter from <code>makeAdapter()</code> in the generated file. <a href="start.en.html">Your first suite</a> shows every step. The adapter's functions must be synchronous.</p>
+<h2 id="python">Python (pytest)</h2>
+<pre><code data-file="tests/stamps_adapter.py" data-source="examples/stamps-python/tests/stamps_adapter.py">from cards import Refused, StampCards
+
+NAMES = ["red", "blue"]  # Card 0, 1
+
+
+class StampsAdapter:
+    def reset(self):
+        self.cards = StampCards(NAMES)
+
+    def step(self, action, params):
+        calls = {
+            "buy": lambda: self.cards.buy(NAMES[params["c"]]),
+            "redeem": lambda: self.cards.redeem(NAMES[params["c"]]),
+            "merge": lambda: self.cards.merge(NAMES[params["src"]], NAMES[params["dst"]]),
+        }
+        call = calls[action]  # an unknown action is a KeyError
+        try:
+            call()
+        except Refused:  # the implementation's own refusal, nothing wider
+            return {"ok": False, "kind": "requires_failed"}
+        return {"ok": True}
+
+    def observe(self):
+        return {"stamps": {str(i): self.cards.count(name) for i, name in enumerate(NAMES)}}</code></pre>
+<p>One import at the end of the generated file makes it use this class. To run the example in <a href="https://github.com/ymm-oss/fsl-testgen/tree/main/examples/stamps-python"><code>examples/stamps-python</code></a>:</p>
+<pre><code>mkdir -p tests
+fslc testgen-input ../stamps/stamps.fsl |
+  fsl-testgen generate --target pytest --wire-host --out-dir tests
+echo 'from stamps_adapter import StampsAdapter as Adapter' &gt;&gt; tests/test_conformance.py
+PYTHONPATH=. python3 -m pytest tests
+PYTHONPATH=. fslc drive ../stamps/stamps.fsl --depth 8 --adapter-cmd python3 tests/wire_host.py</code></pre>
+<p><code>python3</code> must be the Python that has pytest.</p>
+<h2 id="others">Swift, Kotlin, Dart, PHP</h2>
+<p>Replace <code>makeAdapter()</code> in the generated file with your implementation. It has the same shape as in TypeScript. To use <code>fslc drive</code>, <a href="#process">write the process yourself</a>.</p>
+<h2 id="targets">Kinds of systems</h2>
+<h3>A database or a service</h3>
+<p>Start it once, and let <code>reset</code> restore the initial data. Fix the clock, random values and generated IDs. An asynchronous client cannot be connected to the generated suite directly: test the part you can call synchronously, or use only <code>fslc drive</code>.</p>
+<h3>A command-line tool</h3>
+<p>If the tool exits after each run, add one input at a time and run it on all of the inputs so far. Read the state in <code>observe</code> from that output.</p>
+<h2 id="process">Writing the process for fslc drive</h2>
+<p><code>fslc drive</code> starts the adapter as a separate process and exchanges one JSON object per line over standard input and output. It sends lines like these:</p>
+<pre><code>{"type":"hello","protocol":"adapter-wire.v1","schema_version":"1.0.0", …}
+{"type":"reset"}
+{"type":"step","action":"buy","params":{"c":0}}
+{"type":"observe"}
+{"type":"bye"}</code></pre>
+<p>Answer them in turn. Do not answer <code>bye</code>; exit with status 0.</p>
+<pre><code>{"type":"hello","protocol":"adapter-wire.v1","schema_version":"1.0.0"}
+{"ok":true}
+{"ok":true}
+{"state":{"stamps":{"0":1,"1":0}}}</code></pre>
+<p>Answer an exception with <code>{"error":{"message":"…"}}</code>. Write nothing else to standard output, and flush after every line. The repository has <a href="https://github.com/ymm-oss/fsl-testgen/blob/main/skills/fsl-testgen/references/adapters.md#a-process-adapter">an example you can copy</a>.</p>
+<h2 id="trouble">When it does not work</h2>
+<table><tr><th>Symptom</th><th>Look here first</th></tr><tr><td>"adapter not wired"</td><td>The edit that connects the adapter is missing, or <code>reset</code> or <code>observe</code> raises</td></tr><tr><td>Every test fails at the first comparison</td><td><code>reset</code>, or the shape of what <code>observe</code> returns</td></tr><tr><td>One field always differs</td><td>The conversion of that field</td></tr><tr><td><code>adapter_unavailable</code></td><td>The message gives the cause. For Python, check pytest and <code>PYTHONPATH</code></td></tr><tr><td><code>observation_ill_typed</code>, <code>protocol_violation</code></td><td>The type of a value, or a missing or extra field</td></tr></table><a class="top" href="#top">↑ Top</a></article><aside><b>On this page</b><a href="#rules">Rules</a><a href="#values">Values</a><a href="#typescript">TypeScript (Vitest)</a><a href="#python">Python (pytest)</a><a href="#others">Swift, Kotlin, Dart, PHP</a><a href="#targets">Kinds of systems</a><a href="#process">Writing the process for fslc drive</a><a href="#trouble">When it does not work</a></aside></div>
+</main>
+<footer id="directory"><div class="frame">
+<div class="directory"><div><strong>fsl-testgen</strong><a href="index.en.html">What it does</a><a href="start.en.html">Your first suite</a><a href="adapters.en.html" aria-current="page">Writing an adapter</a></div>
+<div><strong>Reference</strong><a href="https://github.com/ymm-oss/fsl-testgen#command-line">Commands and errors</a><a href="https://github.com/ymm-oss/fsl-testgen/blob/main/docs/WIRE-HOST.md">The wire host</a><a href="https://github.com/ymm-oss/fsl-testgen/blob/main/docs/PLUGIN.md">Writing a plugin</a></div>
+<div><strong>FSL</strong><a href="https://fsl-lang.gitlab.io/fsl/intro/index.en.html">The FSL site</a><a href="https://fsl-lang.gitlab.io/fsl/intro/learn.en.html">Write a first spec</a><a href="https://fsl-lang.gitlab.io/fsl/intro/setup.en.html">Install fslc</a></div></div>
+<div class="foot"><strong>fsl-testgen</strong><a href="https://github.com/ymm-oss/fsl-testgen/releases">Releases ↗</a><a href="https://github.com/ymm-oss/fsl-testgen/issues">Questions and bugs ↗</a><span>Apache-2.0</span></div>
+</div></footer>
+</body>
+</html>
