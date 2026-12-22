@@ -22,7 +22,7 @@
 <p>喫茶店のスタンプカードを題材に、仕様からテストを作り、実装の不具合を1つ見つけます。生成したテストは成功しますが、<code>fslc drive</code> で不具合が見つかります。</p>
 <details class="local-toc"><summary>このページ</summary><a href="#prepare">用意するもの</a><a href="#spec">1. 仕様を読む</a><a href="#code">2. 実装を読む</a><a href="#generate">3. テストを生成する</a><a href="#connect">4. 実装につなぐ</a><a href="#suite">5. テストを動かす</a><a href="#drive">6. fslc drive で動かす</a><a href="#every">7. すべての手順を試す</a><a href="#fix">8. 直して確かめる</a><a href="#after">このあと</a></details>
 <h2 id="prepare">用意するもの</h2>
-<ul><li><a href="https://fsl-lang.gitlab.io/fsl/intro/setup.ja.html"><code>fslc</code></a> 5.5.0 以降</li><li><a href="https://github.com/ymm-oss/fsl-testgen#installing"><code>fsl-testgen</code></a> 0.2.0 以降</li><li>Node.js 22 以降と、手順の最後で使う Python 3</li></ul>
+<ul><li><a href="https://fsl-lang.gitlab.io/fsl/intro/setup.ja.html"><code>fslc</code></a> 5.5.0 以降</li><li><a href="https://github.com/ymm-oss/fsl-testgen#installing"><code>fsl-testgen</code></a> 0.2.0 以降（<code>npx</code> でも動きます）</li><li>Node.js 22 以降と、手順の最後で使う Python 3</li></ul>
 <p>題材は<a href="https://github.com/ymm-oss/fsl-testgen/tree/main/examples/stamps">リポジトリの <code>examples/stamps</code></a> にあります。</p>
 <pre><code>git clone https://github.com/ymm-oss/fsl-testgen.git
 cd fsl-testgen/examples/stamps

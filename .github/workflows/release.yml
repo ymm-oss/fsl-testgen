@@ -11,6 +11,9 @@ on:
       - .github/workflows/release.yml
       - .gitattributes
       - scripts/third_party_licenses.py
+      - scripts/npm_package.sh
+      - scripts/check_npx.sh
+      - npm/**
   workflow_dispatch:
 
 permissions:
@@ -104,11 +107,15 @@ jobs:
           # The Rust standard library and what it links, as Rust ships it.
           cp "$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html" dist/RUST-LIBRARY-LICENSES.html
           tar -czf dist/fsl-testgen-skill.tar.gz -C skills fsl-testgen
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)
+          grep -qF "/v$version/fsl-testgen-npm.tgz" README.md
+          scripts/npm_package.sh dist "$version"
           cd dist
           sha256sum fsl-testgen-skill.tar.gz > fsl-testgen-skill.tar.gz.sha256
+          sha256sum fsl-testgen-npm.tgz > fsl-testgen-npm.tgz.sha256
           sha256sum -c ./*.sha256
           ls -l
-          test "$(ls | wc -l)" = 14
+          test "$(ls | wc -l)" = 16
       - uses: actions/upload-artifact@v4
         with:
           name: release-unit
@@ -116,9 +123,42 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  npx:
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v5
+        with:
+          name: release-unit
+          path: dist
+      # npm 12 refuses a package from a URL unless the command allows it.
+      - name: Run the npm package by URL with npm 10 and 12
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | tr -d '\r')
+          for npm in 10 12; do
+            npm install --global "npm@$npm"
+            hash -r
+            scripts/check_npx.sh dist/fsl-testgen-npm.tgz "$version" python
+          done
+
   publish:
     if: github.event_name == 'push' && github.ref_type == 'tag'
-    needs: package
+    needs: [package, npx]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

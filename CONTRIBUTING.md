@@ -29,7 +29,8 @@ Everything in this repository is public and written in English.
 - `schemas/` — the vendored contract schemas ([schemas/README.md](schemas/README.md)).
 - `tests/golden/` — checked-in inputs and expected outputs.
 - `scripts/` — the golden generator, the comparison with `fslc` and the check of
-  the site.
+  the site. `npm_package.sh` packs the release files for `npx`, with `npm/`, and
+  `check_npx.sh` runs the result.
 
 ## Checks
 
@@ -135,7 +136,8 @@ other repositories, so a change an existing plugin cannot ignore needs a new
 
 ## Releasing
 
-1. In a pull request, set `version` in `Cargo.toml` (and `Cargo.lock`) and write
+1. In a pull request, set `version` in `Cargo.toml` (and `Cargo.lock`) and in
+   the two `npx` URLs of `README.md`, and write
    `docs/release-notes/vX.Y.Z.md`, the body of the release.
 2. After the merge, run the `Release` workflow by hand on `main`
    (`gh workflow run release.yml`). It builds and tests every platform and

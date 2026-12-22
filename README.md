@@ -20,6 +20,26 @@ spec itself.
 
 ## Installing
 
+With Node.js 18 or later, `npx` downloads the release and runs it:
+
+```sh
+npx --allow-remote=root https://github.com/ymm-oss/fsl-testgen/releases/download/v0.2.1/fsl-testgen-npm.tgz --version
+```
+
+To keep one version in a project, install it, and call it as `npx fsl-testgen`:
+
+```sh
+npm install --save-dev --allow-remote=root https://github.com/ymm-oss/fsl-testgen/releases/download/v0.2.1/fsl-testgen-npm.tgz
+```
+
+The file holds the executables of all four platforms below and runs no install
+script. `fsl-testgen` is not in the npm registry, so `npx fsl-testgen` works
+only after that install. npm 12 refuses packages from a URL without
+`--allow-remote=root`; for `npm ci`, put `allow-remote=root` in the project's
+`.npmrc`. Keep the version in the URL: npm does not download the same URL twice.
+
+### The executable alone
+
 Each [release](https://github.com/ymm-oss/fsl-testgen/releases) has one
 executable per platform, with its SHA-256 in a file next to it:
 
@@ -44,7 +64,8 @@ with `curl` runs; one downloaded with a browser is blocked until you run
 [build it](#building).
 
 You also need [`fslc`](https://gitlab.com/fsl-lang/fsl), which writes the
-document `fsl-testgen` reads.
+document `fsl-testgen` reads. The npm package named `fslc` is an unrelated
+project.
 
 ### Agent skill
 
