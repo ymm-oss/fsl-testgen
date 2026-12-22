@@ -30,6 +30,12 @@ cargo clippy --all-targets --locked -- -D warnings
 cargo test --locked
 ```
 
+CI also downloads the published `fslc` named in `.github/workflows/ci.yml`
+(`FSLC_VERSION`) and checks this repository against it: the schema copies are
+that release's, `fslc drive` runs through the wire host, and
+`scripts/compare_with_fslc.py` finds no difference. When FSL releases a new
+version, change `FSLC_VERSION`, `FSLC_SHA256` and `FSL_COMMIT` together.
+
 ## A new target: built in, or a plugin?
 
 A target for a framework this repository does not cover does not have to be

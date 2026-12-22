@@ -5,7 +5,7 @@ these files.
 
 | File | What |
 |---|---|
-| `counter.input.json` | `fslc testgen-input counter.fsl`, run in `rust/fslc/tests/fixtures/drive/` of ymm-oss/fsl (the spec of the reference adapter of `fslc drive`) |
+| `counter.input.json` | `fslc testgen-input counter.fsl`, run in `rust/fslc/tests/fixtures/drive/` of fsl-lang/fsl (the spec of the reference adapter of `fslc drive`) |
 | `counter.py` | that spec's five variants (one correct, four broken) as in-language `Adapter` classes, the same implementation as fsl's `counter_adapter.py` there |
 | `loose.py` | an `Adapter` that answers as loosely as the in-language contract allows, one answer per action name |
 

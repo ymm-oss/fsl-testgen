@@ -12,7 +12,7 @@ python3 -m pytest test_conformance.py                       # path G: the genera
 fslc drive ../counter.fsl --adapter-cmd python3 wire_host.py  # path D: fslc drive
 ```
 
-The contract is ymm-oss/fsl's `docs/design/DESIGN-adapter-wire.md`. Its schema
+The contract is fsl-lang/fsl's `docs/design/DESIGN-adapter-wire.md`. Its schema
 is copied in [`schemas/adapter-wire.v1.schema.json`](../schemas/README.md).
 The host is rendered like the suite. It reads no spec and judges nothing:
 `fslc drive` judges every answer with the Monitor. Like the suite, it is
@@ -111,7 +111,7 @@ every response is checked against the `reply_to_*` definition of its request
 in the schema copy, and each rule above has a request that shows it. It also
 runs the generated suite on `counter.fsl`, the spec of fsl's `fslc drive`
 reference adapter (`crates/fsl-testgen/tests/wire_host/`). One test needs
-ymm-oss/fsl and is ignored by default:
+fsl-lang/fsl and is ignored by default:
 
 ```sh
 FSLC=path/to/fslc FSL_ROOT=path/to/fsl cargo test --test wire_host -- --ignored

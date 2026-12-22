@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """The counter of `fslc drive`'s reference adapter as an in-language Adapter.
 
-ymm-oss/fsl has the spec (`rust/fslc/tests/fixtures/drive/counter.fsl`) and a
+fsl-lang/fsl has the spec (`rust/fslc/tests/fixtures/drive/counter.fsl`) and a
 process adapter for it (`counter_adapter.py` there), one correct variant and
 four broken ones. The classes below implement the same five variants behind
 `reset` / `step` / `observe`, the interface of the generated suite, so that

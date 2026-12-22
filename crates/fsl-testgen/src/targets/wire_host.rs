@@ -4,7 +4,7 @@
 //! `wire_host.py`, which puts the suite's `Adapter` on `adapter-wire.v1` so
 //! that `fslc drive` drives the same class the suite tests.
 //!
-//! The contract is ymm-oss/fsl's `docs/design/DESIGN-adapter-wire.md`
+//! The contract is fsl-lang/fsl's `docs/design/DESIGN-adapter-wire.md`
 //! ("What path G does differently, and why it stays") and the copy of its
 //! schema in `schemas/adapter-wire.v1.schema.json`. The host judges nothing;
 //! it only fills in what the in-language contract leaves out

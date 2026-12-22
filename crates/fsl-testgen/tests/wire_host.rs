@@ -3,12 +3,12 @@
 //! The wire host (`generate --target pytest --wire-host`).
 //!
 //! The host puts the generated suite's `Adapter` on `adapter-wire.v1`
-//! (`schemas/adapter-wire.v1.schema.json`, copied from ymm-oss/fsl). These
+//! (`schemas/adapter-wire.v1.schema.json`, copied from fsl-lang/fsl). These
 //! tests run the generated `wire_host.py` with Python and check every
 //! response it writes against the definition its request calls for, and
 //! what it makes of each answer the in-language contract allows.
 //!
-//! The last test runs `fslc drive` through the host and needs ymm-oss/fsl:
+//! The last test runs `fslc drive` through the host and needs fsl-lang/fsl:
 //! `FSLC=path/to/fslc FSL_ROOT=path/to/fsl cargo test --test wire_host --
 //! --ignored`. It shows that the class that passes the generated suite also
 //! passes `fslc drive` through the host, and that for the broken variants of
@@ -774,7 +774,7 @@ fn drive(fslc: &Path, spec: &Path, directory: &Path, adapter: &[&str]) -> (i32, 
 }
 
 #[test]
-#[ignore = "needs ymm-oss/fsl: FSLC=path/to/fslc FSL_ROOT=path/to/fsl cargo test --test wire_host -- --ignored"]
+#[ignore = "needs fsl-lang/fsl: FSLC=path/to/fslc FSL_ROOT=path/to/fsl cargo test --test wire_host -- --ignored"]
 fn fslc_drive_through_the_host_matches_the_direct_adapter() {
     let fslc = PathBuf::from(std::env::var_os("FSLC").expect("FSLC names an fslc binary"));
     let fsl_root = PathBuf::from(std::env::var_os("FSL_ROOT").expect("FSL_ROOT names a checkout"));
