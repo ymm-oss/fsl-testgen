@@ -1,0 +1,272 @@
+/**
+ * Auto-generated adapter-wire.v1 host for FSL spec.
+ * Source: __SOURCE__
+ * Source digest: __DIGEST__
+ *
+ * Puts the adapter of conformance.test.ts (the suite generated with this file)
+ * on adapter-wire.v1, so that `fslc drive` drives the same adapter the suite
+ * tests:
+ *
+ *     fslc drive SPEC --adapter-cmd node wire_host.mjs
+ *
+ * There is nothing to edit here: wire makeAdapter() in the suite. The host
+ * needs what the suite needs, Node.js and vitest. It loads the suite with the
+ * Vite of vitest and the project's vitest.config or vite.config, exports the
+ * suite's adapter from the copy in memory, and runs none of its tests.
+ *
+ * It reads one request per line on stdin, calls the adapter, and writes one
+ * response per line on stdout. It judges nothing; `fslc drive` does. What the
+ * in-language contract leaves open, the host fills in:
+ *
+ * - reset: the reset() of the suite's one adapter, as every generated test
+ *   starts; answered {"ok":true}.
+ * - step: an object whose `ok` is false is a rejection. It is sent with its
+ *   `kind` when that is one of the wire's rejection kinds, and without one
+ *   otherwise. Anything else, undefined included, is answered {"ok":true}: if
+ *   the spec rejects that step, drive reports unexpected_accept, so a missing
+ *   guard still fails.
+ * - observe: the object is sent as it is. The host adds no state field and
+ *   drops none; drive reports a missing or an extra one as protocol_violation.
+ * - An exception, a Promise (the suite's Adapter is synchronous), or an
+ *   observation JSON cannot write is answered with an error. Anything written
+ *   to stdout, by the adapter or by a child process, goes to stderr instead.
+ * - hello: the host refuses a session at another protocol version, for another
+ *   spec, or for a spec whose state fields or actions are not the ones this
+ *   file was generated for. Regenerate the suite and the host together. Every
+ *   other request before a successful hello is answered with an error.
+ */
+import { spawn } from "node:child_process";
+import { existsSync, writeSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { createInterface } from "node:readline";
+import { fileURLToPath } from "node:url";
+
+const PROTOCOL = "adapter-wire.v1";
+const SCHEMA_VERSION = "1.0.0";
+const REJECTION_KINDS = __KINDS__;
+const SPEC = __SPEC__;
+const STATE = __STATE__;
+const ACTIONS = __ACTIONS__;
+
+const SELF = fileURLToPath(import.meta.url);
+const DIRECTORY = dirname(SELF);
+const SUITE = join(DIRECTORY, "conformance.test.ts").replaceAll("\\", "/");
+const VITEST_STUB = "virtual:fsl-wire-host-vitest";
+const WIRE = 3;
+
+class Refusal extends Error {}
+
+function errorResponse(message) {
+  return { error: { message } };
+}
+
+function describe(failure) {
+  return failure instanceof Error ? `${failure.name}: ${failure.message}` : String(failure);
+}
+
+// The configuration vitest would find from the suite's directory.
+function configFile() {
+  for (let directory = DIRECTORY; ; directory = dirname(directory)) {
+    for (const name of ["vitest.config", "vite.config"]) {
+      for (const extension of ["ts", "mts", "cts", "js", "mjs", "cjs"]) {
+        const file = join(directory, `${name}.${extension}`);
+        if (existsSync(file)) return file;
+      }
+    }
+    if (directory === dirname(directory)) return false;
+  }
+}
+
+// The suite as a module that also exports its adapter. Its `test` does
+// nothing, so loading it runs the setup at its top level and no test.
+async function loadSuite() {
+  process.env.VITEST ??= "true";
+  process.env.NODE_ENV ??= "test";
+  const { createViteServer } = await import("vitest/node");
+  const config = configFile();
+  const server = await createViteServer({
+    root: config === false ? DIRECTORY : dirname(config),
+    configFile: config,
+    mode: "test",
+    appType: "custom",
+    logLevel: "error",
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+    optimizeDeps: { noDiscovery: true, include: [] },
+    resolve: { alias: [{ find: /^vitest$/, replacement: VITEST_STUB }] },
+    plugins: [{
+      name: "fsl-wire-host",
+      enforce: "pre",
+      resolveId: (id) => (id === VITEST_STUB ? `\0${id}` : undefined),
+      load: (id) => (id === `\0${VITEST_STUB}`
+        ? "export function test() {}\ntest.skip = test;\n"
+          + "export function expect() { throw new Error('expect() is not available in the wire host'); }\n"
+        : undefined),
+      transform: (code, id) => (id.split("?")[0] === SUITE
+        ? `${code}\nexport { adapter as fslWireHostAdapter, makeAdapter as fslWireHostMakeAdapter };\n`
+        : undefined),
+    }],
+  });
+  const suite = await server.ssrLoadModule(SUITE);
+  if (typeof suite.fslWireHostMakeAdapter !== "function") {
+    throw new Error("the suite has no makeAdapter()");
+  }
+  return suite;
+}
+
+function hello(request) {
+  const { protocol, schema_version: version } = request;
+  if (protocol !== PROTOCOL || version !== SCHEMA_VERSION) {
+    return errorResponse(
+      `this host speaks ${PROTOCOL} ${SCHEMA_VERSION} only, not ${protocol} ${version}`);
+  }
+  if (loadError !== null) return errorResponse(loadError);
+  if (request.spec !== SPEC) {
+    return errorResponse(`this host was generated for the spec ${SPEC}, not ${request.spec}`);
+  }
+  const actions = (request.actions ?? []).map(({ name, params }) => [name, params]);
+  if (new Set(actions.map(([name]) => name)).size !== actions.length) {
+    return errorResponse("hello names an action twice");
+  }
+  const shape = (state, list) => JSON.stringify([
+    [...state].sort(),
+    list.map(([name, params]) => JSON.stringify([name, [...params].sort()])).sort(),
+  ]);
+  if (shape(request.state ?? [], actions) !== shape(STATE, ACTIONS)) {
+    return errorResponse(
+      `the spec ${SPEC} has other state fields or actions than this host was `
+      + "generated for: regenerate the suite and the host");
+  }
+  return { type: "hello", protocol: PROTOCOL, schema_version: SCHEMA_VERSION };
+}
+
+// A Promise would pass for an answer that is not a rejection.
+function synchronous(value, call) {
+  if (typeof value?.then === "function") {
+    throw new Refusal(`${call} returned a Promise; the suite's Adapter is synchronous`);
+  }
+  return value;
+}
+
+function stepResponse(result) {
+  if (result?.ok !== false) return { ok: true };
+  return REJECTION_KINDS.includes(result.kind) ? { ok: false, kind: result.kind } : { ok: false };
+}
+
+function isPlainObject(value) {
+  if (value === null || typeof value !== "object") return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === null || prototype === Object.prototype;
+}
+
+// JSON.stringify writes NaN and an undefined element as null, which is the
+// Option value none, a Map or a Set as {}, and drops an undefined member.
+function checkJson(value, path) {
+  if (value === null || typeof value === "string" || typeof value === "boolean"
+    || Number.isFinite(value)) return;
+  if (Array.isArray(value)) {
+    for (let index = 0; index < value.length; index += 1) {
+      checkJson(value[index], `${path}[${index}]`);
+    }
+  } else if (isPlainObject(value)) {
+    for (const [key, member] of Object.entries(value)) checkJson(member, `${path}.${key}`);
+  } else {
+    const what = typeof value === "object" ? `a ${value.constructor?.name ?? "class"} object`
+      : typeof value === "number" ? String(value) : typeof value;
+    throw new Refusal(`observe(): ${path} is ${what}, not a JSON value`);
+  }
+}
+
+let suite = null;
+let loadError = null;
+let greeted = false;
+let adapter = null; // the suite's adapter, once made
+let ready = false; // the last reset succeeded
+
+function answer(request) {
+  const kind = request.type;
+  if (kind === "hello") {
+    greeted = false;
+    ready = false;
+    const response = hello(request);
+    greeted = response.type === "hello";
+    return response;
+  }
+  if (loadError !== null) throw new Refusal(loadError);
+  if (!greeted) throw new Refusal(`${kind} before a successful hello`);
+  if (kind === "reset") {
+    ready = false;
+    // The suite made its adapter while it was loaded. If makeAdapter() threw
+    // there, calling it again tells why.
+    adapter ??= suite.fslWireHostAdapter ?? null;
+    if (adapter === null) {
+      try {
+        adapter = synchronous(suite.fslWireHostMakeAdapter(), "makeAdapter()");
+      } catch (failure) {
+        throw new Refusal(`adapter not wired: ${describe(failure)}`);
+      }
+    }
+    synchronous(adapter.reset(), "reset()");
+    ready = true;
+    return { ok: true };
+  }
+  if (kind !== "step" && kind !== "observe") throw new Refusal(`unknown request type ${kind}`);
+  if (!ready) throw new Refusal(`${kind} before a successful reset`);
+  if (kind === "step") {
+    return stepResponse(synchronous(adapter.step(request.action, request.params), "step()"));
+  }
+  const state = synchronous(adapter.observe(), "observe()");
+  if (!isPlainObject(state)) throw new Refusal("observe() did not return a plain object");
+  checkJson(state, "state");
+  return { state };
+}
+
+function send(response) {
+  const line = Buffer.from(`${JSON.stringify(response)}\n`);
+  for (let written = 0; written < line.length;) written += writeSync(WIRE, line, written);
+}
+
+async function serve() {
+  try {
+    suite = await loadSuite();
+  } catch (failure) { // answered to hello, so drive reports it
+    loadError = `cannot load the adapter from conformance.test.ts: ${describe(failure)}`;
+  }
+  for await (const line of createInterface({ input: process.stdin, crlfDelay: Infinity })) {
+    let request;
+    try {
+      request = JSON.parse(line);
+    } catch (failure) {
+      send(errorResponse(`not a JSON line: ${failure.message}`));
+      continue;
+    }
+    if (!isPlainObject(request)) {
+      send(errorResponse("a request is a JSON object"));
+      continue;
+    }
+    if (request.type === "bye") break;
+    let response;
+    try {
+      response = answer(request);
+    } catch (failure) {
+      response = errorResponse(failure instanceof Refusal ? failure.message : describe(failure));
+    }
+    send(response);
+  }
+  process.exit(0);
+}
+
+// Node.js cannot point its own file descriptor 1 elsewhere, so the host runs
+// in a child process: there, 1 is this process's stderr and 3 its stdout, the
+// wire. Nothing the adapter, Vite or a child process prints reaches the wire.
+if (process.argv[2] === "--serve") {
+  await serve();
+} else {
+  const child = spawn(process.execPath, [...process.execArgv, SELF, "--serve"], {
+    stdio: ["inherit", 2, 2, 1],
+  });
+  child.on("error", (failure) => {
+    console.error(`cannot start ${process.execPath}: ${failure.message}`);
+    process.exit(1);
+  });
+  child.on("exit", (code) => process.exit(code ?? 1));
+}

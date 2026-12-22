@@ -35,6 +35,11 @@ jobs:
       - name: Test
         run: cargo test --locked
       # The same job, because `test` is the required check.
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+      - name: Install Vitest (the generated Vitest suite and host are run by the ignored tests)
+        run: npm ci --ignore-scripts --prefix crates/fsl-testgen/tests/wire_host
       - name: Fetch the released fslc and its sources
         run: |
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/fslc" \
@@ -49,7 +54,7 @@ jobs:
             cmp "schemas/$name.v1.schema.json" "$RUNNER_TEMP/fsl/schemas/fslc/kernel/$name.v1.schema.json"
           done
           cmp schemas/adapter-wire.v1.schema.json "$RUNNER_TEMP/fsl/schemas/fslc/adapter/adapter-wire.v1.schema.json"
-      - name: fslc drive and the skill's every_transition.py through the wire host
+      - name: fslc drive and the skill's every_transition.py through the wire hosts
         run: FSLC="$RUNNER_TEMP/fslc" FSL_ROOT="$RUNNER_TEMP/fsl" cargo test --locked --test wire_host -- --ignored
       - name: Compare with fslc testgen over specs/ and examples/
         run: |

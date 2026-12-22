@@ -58,6 +58,10 @@ For `pytest` the appended import replaces the generated `Adapter`: the fixture
 and `wire_host.py` look the name up when they run. Do not raise
 `NotImplementedError` in a wired adapter; the suite reads it as "not wired".
 
+For `vitest`, `wire_host.mjs` calls the `makeAdapter()` you edited in the suite.
+Return plain objects and arrays from `observe`: the host refuses a `Map`, a
+`Set`, `undefined`, `NaN` and class instances.
+
 ## Example: Python
 
 The implementation refuses with an exception. The adapter translates that one
@@ -167,9 +171,9 @@ far:
 
 The generated `Adapter` is synchronous in every target. If the client is
 asynchronous (`fetch` in TypeScript), connect the suite to the synchronous core
-of the application, or test over the network with `fslc drive` only: a process
-adapter can `await`.
-
+of the application, or test over the network with `fslc drive` only and your own
+[process adapter](#a-process-adapter), which can `await`. The generated hosts
+cannot.
 
 - Start it once and make `reset` restore the initial data; do not restart it for
   every test.
@@ -201,8 +205,10 @@ is not one.
 
 ## A process adapter
 
-`fslc drive` starts the adapter as a process and exchanges one JSON object per
-line on stdin and stdout (`adapter-wire.v1`). Requests and answers alternate:
+`pytest` and `vitest` have a generated one (`--wire-host`). Write your own for
+another language, or when the client is asynchronous. `fslc drive` starts the
+adapter as a process and exchanges one JSON object per line on stdin and stdout
+(`adapter-wire.v1`). Requests and answers alternate:
 
 | Request | Answer |
 |---|---|
@@ -218,30 +224,31 @@ line on stdin and stdout (`adapter-wire.v1`). Requests and answers alternate:
 - Flush after every line, and write logs to stderr: anything else on stdout
   breaks the protocol.
 
-This one needs a runner that resolves imports without an extension and an ES
-module package (`"type": "module"`), such as `tsx`:
+This one is for a service behind `fetch`, whose adapter's functions are `async`;
+it works for synchronous ones too. Start it with `node drive-adapter.mjs`, or
+with a runner such as `tsx` when the adapter is TypeScript:
 
-```ts
-// drive-adapter.ts: the adapter above, for `fslc drive`
+```js
+// drive-adapter.mjs
 import { createInterface } from "node:readline";
-import { makeCartAdapter } from "./cart-adapter";
+import { makeServiceAdapter } from "./service-adapter.mjs";
 
-const adapter = makeCartAdapter();
-function answer(request: any): unknown {
+const adapter = makeServiceAdapter();
+async function answer(request) {
   switch (request.type) {
     case "hello": return { type: "hello", protocol: request.protocol, schema_version: "1.0.0" };
-    case "reset": adapter.reset(); return { ok: true };
-    case "step": return adapter.step(request.action, request.params);
-    case "observe": return { state: adapter.observe() };
+    case "reset": await adapter.reset(); return { ok: true };
+    case "step": return await adapter.step(request.action, request.params); // always { ok: … }
+    case "observe": return { state: await adapter.observe() };
     default: throw new Error(`unknown request ${request.type}`);
   }
 }
 for await (const line of createInterface({ input: process.stdin })) {
   const request = JSON.parse(line);
   if (request.type === "bye") break;
-  let response: unknown;
+  let response;
   try {
-    response = answer(request);
+    response = await answer(request);
   } catch (error) {
     response = { error: { message: String(error) } };
   }
