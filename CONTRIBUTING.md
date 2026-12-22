@@ -40,15 +40,12 @@ cargo clippy --all-targets --locked -- -D warnings
 cargo test --locked
 ```
 
-The tests of the Vitest wire host are ignored by default. They need Node.js and
-the Vitest pinned in `crates/fsl-testgen/tests/wire_host/package-lock.json`:
+The tests of the other wire hosts than pytest's are ignored by default, because
+they need Node.js, Dart, Kotlin, PHP or Swift.
+[Their README](crates/fsl-testgen/tests/wire_host/README.md) says how to run
+those of one language.
 
-```sh
-npm ci --ignore-scripts --prefix crates/fsl-testgen/tests/wire_host
-cargo test --locked --test wire_host -- --ignored vitest_host vitest_adapter
-```
-
-CI runs them too. It also downloads the published `fslc` named in
+CI runs them all. It also downloads the published `fslc` named in
 `.github/workflows/ci.yml` (`FSLC_VERSION`) and checks this repository against
 it: the schema copies are that release's, `fslc drive` and the skill's
 `every_transition.py` run through the wire hosts, and

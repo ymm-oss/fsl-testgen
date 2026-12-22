@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! The wire hosts (`generate --wire-host`) of `pytest` and `vitest`.
+//! The wire hosts (`generate --wire-host`).
 //!
 //! A host puts the generated suite's adapter on `adapter-wire.v1`
 //! (`schemas/adapter-wire.v1.schema.json`, copied from fsl-lang/fsl). These
@@ -8,6 +8,8 @@
 //! with Node.js and check every response against the definition its request
 //! calls for, and what the host makes of each answer the in-language contract
 //! allows.
+//!
+//! The hosts of the other targets are in `wire_host/languages.rs`.
 //!
 //! The tests of `wire_host.mjs` are ignored by default, because they need
 //! Node.js and the Vitest of `tests/wire_host/package.json`:

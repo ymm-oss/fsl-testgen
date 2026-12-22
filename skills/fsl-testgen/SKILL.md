@@ -52,10 +52,10 @@ mkdir -p tests
 fslc testgen-input spec.fsl | fsl-testgen generate --target vitest -o tests/spec.conformance.test.ts
 ```
 
-`fsl-testgen targets` lists the targets. For `pytest` and `vitest`, prefer
-`--out-dir DIR --wire-host`: it writes the suite as `test_conformance.py` or
-`conformance.test.ts` and next to it `wire_host.py` or `wire_host.mjs`, which
-step 5 uses. The names are fixed, so give each spec its own directory.
+`fsl-testgen targets` lists the targets. Prefer
+`--out-dir DIR --wire-host`: it writes the suite and next to it a wire host
+(`wire_host.py` for `pytest`, `wire_host.mjs` for `vitest`), which step 5 uses.
+The names are fixed, so give each spec its own directory.
 
 When `fslc testgen-input` fails it prints its result instead of a document, and
 the pipe hides it: you only see an `input` error from `fsl-testgen`. Run
@@ -129,6 +129,11 @@ not refuse the step or cap the value in the adapter to hide it.
 ```sh
 fslc drive spec.fsl --adapter-cmd python3 tests/wire_host.py   # pytest
 fslc drive spec.fsl --adapter-cmd node tests/wire_host.mjs     # vitest
+fslc drive spec.fsl --adapter-cmd dart test/wire_host.dart     # dart
+fslc drive spec.fsl --adapter-cmd php tests/wire_host.php      # phpunit
+fslc drive spec.fsl --adapter-cmd java -cp CLASSPATH FslWireHost            # kotlin
+swift build --build-tests &&
+  fslc drive spec.fsl --adapter-cmd sh Tests/APPTests/wire_host.sh          # swift
 ```
 
 `--adapter-cmd` takes the rest of the line, so put it last. If the result is
@@ -137,9 +142,11 @@ has pytest, because the host imports the suite, and the project root is not on
 the import path, so a project that is not installed needs `PYTHONPATH=.` in front
 of `fslc`. The hosts use the binding you made in the suite; do not edit them. The
 Vitest host reads the project's `vitest.config` or `vite.config`, but not
-`setupFiles` or `environment`. If your `fsl-testgen` refuses `--wire-host` for
-`vitest`, it is version 0.1.0. For it, and for the other targets, write a small
-process adapter around the same class
+`setupFiles` or `environment`. For Kotlin, `CLASSPATH` is the runtime class path of the compiled tests. For
+Swift, build again after every change, and exclude `wire_host.sh` from the test
+target in `Package.swift`. If your `fsl-testgen` refuses `--wire-host` for your
+target, it is an older version (0.2.1 has it only for `pytest` and `vitest`).
+Update it, or write a small process adapter around the same class
 ([references/adapters.md](references/adapters.md#a-process-adapter)).
 `fslc drive` refuses a `compose` spec: drive its components. A request may take
 10 seconds; raise `--adapter-timeout` for a slow implementation.

@@ -8,16 +8,30 @@ on:
 permissions:
   contents: read
 
+env:
+  # The published fslc this repository is checked against. To move to a new
+  # release, change all three; the digest is the release's
+  # fslc-linux-x64.sha256.
+  FSLC_VERSION: v5.5.0
+  FSLC_SHA256: d208cd95170a5a63a0b8a0c50ee5ab36c1b9e886ecc1a3358e4b360b3105673c
+  FSL_COMMIT: d67ffaa46386596b4d1677bb38313e7c00278aca
+
 jobs:
+  # The required check: every job below has passed.
   test:
+    if: always()
+    needs: [checks, languages]
     runs-on: ubuntu-latest
-    env:
-      # The published fslc this repository is checked against. To move to a new
-      # release, change all three; the digest is the release's
-      # fslc-linux-x64.sha256.
-      FSLC_VERSION: v5.5.0
-      FSLC_SHA256: d208cd95170a5a63a0b8a0c50ee5ab36c1b9e886ecc1a3358e4b360b3105673c
-      FSL_COMMIT: d67ffaa46386596b4d1677bb38313e7c00278aca
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          test "$RESULTS" = "success success"
+
+  checks:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@1.98.0
@@ -34,7 +48,6 @@ jobs:
         run: cargo clippy --all-targets --locked -- -D warnings
       - name: Test
         run: cargo test --locked
-      # The same job, because `test` is the required check.
       - uses: actions/setup-node@v6
         with:
           node-version: "22"
@@ -55,7 +68,9 @@ jobs:
           done
           cmp schemas/adapter-wire.v1.schema.json "$RUNNER_TEMP/fsl/schemas/fslc/adapter/adapter-wire.v1.schema.json"
       - name: fslc drive and the skill's every_transition.py through the wire hosts
-        run: FSLC="$RUNNER_TEMP/fslc" FSL_ROOT="$RUNNER_TEMP/fsl" cargo test --locked --test wire_host -- --ignored
+        run: |
+          FSLC="$RUNNER_TEMP/fslc" FSL_ROOT="$RUNNER_TEMP/fsl" \
+            cargo test --locked --test wire_host -- --ignored --skip languages::
       - name: The site, and its tutorial with the released fslc
         run: |
           cargo build --locked
@@ -66,3 +81,75 @@ jobs:
           cargo build --locked
           scripts/compare_with_fslc.py --fslc "$RUNNER_TEMP/fslc" \
             --fsl-testgen target/debug/fsl-testgen --fsl-root "$RUNNER_TEMP/fsl"
+
+  # The suites and wire hosts of the other languages, each in its own.
+  languages:
+    name: ${{ matrix.language }} (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { language: dart, os: ubuntu-24.04, filter: "languages::dart" }
+          - { language: kotlin, os: ubuntu-24.04, filter: "languages::kotlin" }
+          - { language: phpunit, os: ubuntu-24.04, filter: "languages::phpunit" }
+          - { language: swift, os: ubuntu-24.04, filter: "languages::swift" }
+          # The published fslc for macOS is not needed for the hosts alone.
+          - { language: dart, os: macos-latest, filter: "languages::dart_host" }
+          - { language: swift, os: macos-latest, filter: "languages::swift_host" }
+    runs-on: ${{ matrix.os }}
+    env:
+      FIXTURES: crates/fsl-testgen/tests/wire_host
+      DART_VERSION: 3.14.5
+      DART_SHA256_LINUX: a3adc63537fd9b84a3cc53bd3efff002f9360afb73ca9da6c43e1295e1b1051c
+      DART_SHA256_MACOS: d2d889b38065b497a713ec766c88c73e2f057a3f47b0217b003e3aadcecbb57f
+      KOTLIN_VERSION: 2.5.0
+      KOTLIN_SHA256: eed3e0c994d7588d27f74e80c5623a97118006d78ed2c5bb756af97903815a27
+      JUNIT_VERSION: 1.13.4
+      JUNIT_SHA256: 3fdfc37e29744a9a67dd5365e81467e26fbde0b7aa204e6f8bbe79eeaa7ae892
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@1.98.0
+      - name: Install Dart
+        if: matrix.language == 'dart'
+        env:
+          PLATFORM: ${{ runner.os == 'macOS' && 'macos-arm64' || 'linux-x64' }}
+          SHA256: ${{ runner.os == 'macOS' && env.DART_SHA256_MACOS || env.DART_SHA256_LINUX }}
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/dart.zip" \
+            "https://storage.googleapis.com/dart-archive/channels/stable/release/$DART_VERSION/sdk/dartsdk-$PLATFORM-release.zip"
+          echo "$SHA256  $RUNNER_TEMP/dart.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/dart.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/dart-sdk/bin" >> "$GITHUB_PATH"
+          cd "$FIXTURES/dart"
+          "$RUNNER_TEMP/dart-sdk/bin/dart" pub get --enforce-lockfile
+      - name: Install Kotlin and the JUnit console
+        if: matrix.language == 'kotlin'
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/kotlin.zip" \
+            "https://github.com/JetBrains/kotlin/releases/download/v$KOTLIN_VERSION/kotlin-compiler-$KOTLIN_VERSION.zip"
+          echo "$KOTLIN_SHA256  $RUNNER_TEMP/kotlin.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/kotlin.zip" -d "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/junit.jar" \
+            "https://repo1.maven.org/maven2/org/junit/platform/junit-platform-console-standalone/$JUNIT_VERSION/junit-platform-console-standalone-$JUNIT_VERSION.jar"
+          echo "$JUNIT_SHA256  $RUNNER_TEMP/junit.jar" | sha256sum -c -
+          echo "KOTLIN_HOME=$RUNNER_TEMP/kotlinc" >> "$GITHUB_ENV"
+          echo "JUNIT_CONSOLE=$RUNNER_TEMP/junit.jar" >> "$GITHUB_ENV"
+      - name: Install PHPUnit
+        if: matrix.language == 'phpunit'
+        run: composer install --no-interaction --no-scripts --working-dir "$FIXTURES/php"
+      - name: The Swift of the runner
+        if: matrix.language == 'swift'
+        run: swift --version
+      - name: Fetch the released fslc and its sources
+        if: runner.os == 'Linux'
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/fslc" \
+            "https://gitlab.com/api/v4/projects/fsl-lang%2Ffsl/packages/generic/fslc/$FSLC_VERSION/fslc-linux-x64"
+          echo "$FSLC_SHA256  $RUNNER_TEMP/fslc" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/fslc"
+          git clone -q --depth 1 --branch "$FSLC_VERSION" https://gitlab.com/fsl-lang/fsl.git "$RUNNER_TEMP/fsl"
+          test "$(git -C "$RUNNER_TEMP/fsl" rev-parse HEAD)" = "$FSL_COMMIT"
+      - name: The suite and the wire host
+        run: FSLC="$RUNNER_TEMP/fslc" FSL_ROOT="$RUNNER_TEMP/fsl" cargo test --locked --test wire_host -- --ignored "$FILTER"
+        env:
+          FILTER: ${{ matrix.filter }}

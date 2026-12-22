@@ -67,14 +67,16 @@ PYTHONPATH=. python3 -m pytest tests
 PYTHONPATH=. fslc drive ../stamps/stamps.fsl --depth 8 --adapter-cmd python3 tests/wire_host.py</code></pre>
 <p><code>python3</code> は、pytest の入った Python にします。</p>
 <h2 id="others">Swift・Kotlin・Dart・PHP</h2>
-<p>生成されたファイルの <code>makeAdapter()</code> を、自分の実装に置き換えます。形は TypeScript と同じです。<code>fslc drive</code> につなぐには、<a href="#process">自分でプロセスを書きます</a>。</p>
+<p>生成されたファイルの <code>makeAdapter()</code> を、自分の実装に置き換えます。形は TypeScript と同じです。<code>--wire-host</code> を付けると、<code>fslc drive</code> につなぐファイルも生成されます。</p>
+<table><tr><th>言語</th><th>実行の前に</th><th><code>--adapter-cmd</code></th></tr><tr><td>Swift</td><td><code>swift build --build-tests</code></td><td><code>sh Tests/APPTests/wire_host.sh</code></td></tr><tr><td>Kotlin</td><td>テストをコンパイルする</td><td><code>java -cp CLASSPATH FslWireHost</code></td></tr><tr><td>Dart</td><td>なし</td><td><code>dart test/wire_host.dart</code></td></tr><tr><td>PHP</td><td>なし</td><td><code>php tests/wire_host.php</code></td></tr></table>
+<p><code>APPTests</code> は自分のテストターゲットの名前、<code>CLASSPATH</code> はコンパイルしたテストの実行時クラスパスです。言語ごとに必要なことは<a href="https://github.com/ymm-oss/fsl-testgen/blob/main/docs/WIRE-HOST.md#the-dart-kotlin-phpunit-and-swift-hosts">リポジトリの資料</a>にあります。</p>
 <h2 id="targets">対象別のつなぎ方</h2>
 <h3>データベースやサービス</h3>
 <p>起動は1回だけにし、<code>reset</code> でデータを初期状態に戻します。時計、乱数、自動採番の ID は固定します。非同期のクライアントは、生成したテストには直接つなげません。同期的に呼べる中心部をテストするか、<code>fslc drive</code> だけで確かめます。</p>
 <h3>コマンドラインのツール</h3>
 <p>実行のたびに終わるツールなら、入力を1つ足すたびに、最初から全部を渡して実行します。<code>observe</code> では、その出力から状態を読みます。</p>
 <h2 id="process">fslc drive 用のプロセスを書く</h2>
-<p><code>fslc drive</code> は、アダプターを別のプロセスとして起動し、標準入出力で1行に1つの JSON をやり取りします。<code>fslc drive</code> が送る行です。</p>
+<p>組み込みの出力先では、このプロセスは生成されます。ほかの言語や、非同期のクライアントのときに自分で書きます。<code>fslc drive</code> は、アダプターを別のプロセスとして起動し、標準入出力で1行に1つの JSON をやり取りします。<code>fslc drive</code> が送る行です。</p>
 <pre><code>{"type":"hello","protocol":"adapter-wire.v1","schema_version":"1.0.0", …}
 {"type":"reset"}
 {"type":"step","action":"buy","params":{"c":0}}

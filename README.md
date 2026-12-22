@@ -114,20 +114,28 @@ the old suite checked that the new one cannot.
 `fslc drive` steps an implementation through the spec's test plan and judges
 every answer with the Monitor while it runs. It talks to a process adapter
 over `adapter-wire.v1`, JSON lines on stdin and stdout. With `--wire-host`,
-the `pytest` target also writes `wire_host.py` and the `vitest` target
-`wire_host.mjs`, which put the suite's adapter on that wire, so the adapter is
-written once:
+every built-in target also writes a wire host, which puts the suite's adapter on
+that wire, so the adapter is written once:
 
 ```sh
 fslc testgen-input cart.fsl | fsl-testgen generate --target pytest --wire-host --out-dir tests
-fslc drive cart.fsl --adapter-cmd python3 tests/wire_host.py   # vitest: node tests/wire_host.mjs
+fslc drive cart.fsl --adapter-cmd python3 tests/wire_host.py
 ```
+
+| Target | `--adapter-cmd` |
+|---|---|
+| `pytest` | `python3 tests/wire_host.py` |
+| `vitest` | `node tests/wire_host.mjs` |
+| `dart` | `dart test/wire_host.dart` |
+| `kotlin` | `java -cp CLASSPATH FslWireHost` |
+| `phpunit` | `php tests/wire_host.php` |
+| `swift` | `sh Tests/APPTests/wire_host.sh`, after `swift build --build-tests` |
 
 The wire is stricter than the suite. The host fills in what the suite leaves
 open (a step that returns nothing is accepted, a rejection kind the wire does
 not know is dropped, an exception is an error) and judges nothing.
-[docs/WIRE-HOST.md](docs/WIRE-HOST.md) has the rules, and says why the other
-four targets have no host yet.
+[docs/WIRE-HOST.md](docs/WIRE-HOST.md) has the rules, and what each
+language needs.
 
 ## Command line
 
@@ -151,7 +159,7 @@ fsl-testgen --version
   that generates more than one file.
 - `--wire-host`: also write the suite's wire host, a second file that lets
   `fslc drive` drive the same adapter (below). Needs `--out-dir`.
-  `pytest` and `vitest` have one.
+  Every built-in target has one.
 - `--spec-path PATH`: where the spec is. The document records only the file
   name of the spec (`source.name`). No built-in target reads the option: no
   built-in suite refers to the spec. A plugin is told.
