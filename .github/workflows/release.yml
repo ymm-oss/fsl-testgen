@@ -1,0 +1,147 @@
+name: Release
+
+# A pushed tag vX.Y.Z builds and tests the binary on every target and, when all
+# of them passed, publishes the GitHub release. A pull request that changes the
+# packaging, and a manual run, do the same without publishing.
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - .gitattributes
+      - scripts/third_party_licenses.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # musl: one static file that runs on any Linux distribution.
+          - { name: linux-x64, os: ubuntu-24.04, target: x86_64-unknown-linux-musl }
+          - { name: linux-arm64, os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl }
+          - { name: macos-arm64, os: macos-15, target: aarch64-apple-darwin }
+          - { name: windows-x64, os: windows-2025, target: x86_64-pc-windows-msvc, exe: .exe }
+    name: build (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      ASSET: fsl-testgen-${{ matrix.name }}${{ matrix.exe }}
+      BINARY: target/${{ matrix.target }}/release/fsl-testgen${{ matrix.exe }}
+      FSL_TESTGEN_PYTHON: python
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@1.98.0
+        with:
+          targets: ${{ matrix.target }}
+          # The components of rust-toolchain.toml: rustup would add the missing
+          # ones at the first cargo call, and that install fails on the runners.
+          components: rustfmt, clippy
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pytest
+      - name: Test
+        run: cargo test --release --locked --no-fail-fast --target ${{ matrix.target }}
+      - name: Build
+        run: cargo build --release --locked --target ${{ matrix.target }} -p fsl-testgen
+      - name: Package
+        run: |
+          mkdir dist
+          cp "$BINARY" "dist/$ASSET"
+          cd dist
+          python -c 'import hashlib, sys; name = sys.argv[1]; digest = hashlib.sha256(open(name, "rb").read()).hexdigest(); open(name + ".sha256", "w", newline="\n").write(f"{digest}  {name}\n")' "$ASSET"
+          cat "$ASSET.sha256"
+      - name: Run the packaged binary
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 | python -c 'import json, sys; print(next(p["version"] for p in json.load(sys.stdin)["packages"] if p["name"] == "fsl-testgen"))')
+          test "$("dist/$ASSET" --version | tr -d '\r')" = "fsl-testgen $version"
+          for target in vitest swift kotlin dart phpunit pytest; do
+            "dist/$ASSET" generate --target "$target" --input tests/golden/requirements/input.json > out.txt
+            cmp out.txt "tests/golden/requirements/$target"
+          done
+      - name: The Linux binary is static
+        if: runner.os == 'Linux'
+        run: |
+          ! readelf -l "dist/$ASSET" | grep -q INTERP
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  package:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@1.98.0
+        with:
+          components: rustfmt, clippy
+      - uses: actions/download-artifact@v5
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Add the licenses and check the unit
+        run: |
+          cp LICENSE NOTICE dist/
+          scripts/third_party_licenses.py --target x86_64-unknown-linux-musl \
+            --target aarch64-unknown-linux-musl --target aarch64-apple-darwin \
+            --target x86_64-pc-windows-msvc > dist/THIRD-PARTY-LICENSES.txt
+          # The Rust standard library and what it links, as Rust ships it.
+          cp "$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html" dist/RUST-LIBRARY-LICENSES.html
+          tar -czf dist/fsl-testgen-skill.tar.gz -C skills fsl-testgen
+          cd dist
+          sha256sum fsl-testgen-skill.tar.gz > fsl-testgen-skill.tar.gz.sha256
+          sha256sum -c ./*.sha256
+          ls -l
+          test "$(ls | wc -l)" = 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-unit
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v5
+        with:
+          name: release-unit
+          path: dist
+      - name: The tag is this version, on main, with notes
+        run: |
+          grep -qxF "version = \"${TAG#v}\"" Cargo.toml
+          git merge-base --is-ancestor HEAD origin/main
+          test -s "docs/release-notes/$TAG.md"
+      - name: Publish
+        # A draft is not public: the release appears only with every file on it.
+        run: |
+          gh release create "$TAG" --verify-tag --draft --title "fsl-testgen ${TAG#v}" \
+            --notes-file "docs/release-notes/$TAG.md" dist/*
+          diff <(ls dist) <(gh release view "$TAG" --json assets --jq '.assets[].name' | sort)
+          gh release edit "$TAG" --draft=false

@@ -1,0 +1,3 @@
+# The templates are compiled into the binary and the goldens are compared byte
+# for byte, so a checkout must not turn LF into CRLF (Git for Windows does).
+* text=auto eol=lf

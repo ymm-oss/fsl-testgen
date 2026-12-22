@@ -212,7 +212,9 @@ pub fn pytest(directory: &Path) -> PytestRun {
         "{}{}",
         String::from_utf8_lossy(&output.stdout),
         String::from_utf8_lossy(&output.stderr)
-    );
+    )
+    // Python ends its output lines with CRLF on Windows.
+    .replace("\r\n", "\n");
     assert!(
         !text.contains("No module named pytest"),
         "pytest is required to run this test: {} -m pip install pytest",
