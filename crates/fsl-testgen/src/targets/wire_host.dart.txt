@@ -1,0 +1,248 @@
+/// Auto-generated adapter-wire.v1 host for FSL spec.
+/// Source: __SOURCE__
+/// Source digest: __DIGEST__
+///
+/// Puts the adapter of conformance_test.dart (the suite generated with this
+/// file) on adapter-wire.v1, so that `fslc drive` drives the same adapter the
+/// suite tests:
+///
+///     fslc drive SPEC --adapter-cmd dart test/wire_host.dart
+///
+/// There is nothing to edit here: wire makeAdapter() in the suite. The host
+/// needs what the suite needs, the Dart SDK and package:test, on Linux or
+/// macOS. It imports the suite and runs none of its tests.
+///
+/// It reads one request per line on stdin, calls the adapter, and writes one
+/// response per line on stdout. It judges nothing; `fslc drive` does. What the
+/// in-language contract leaves open, the host fills in:
+///
+/// - reset: a new makeAdapter(), then its reset(), as every generated test
+///   starts; answered {"ok":true}.
+/// - step: a StepResult whose `ok` is false is a rejection. It is sent with its
+///   `kind` when that is one of the wire's rejection kinds, and without one
+///   otherwise. Anything else, null included, is answered {"ok":true}: if the
+///   spec rejects that step, drive reports unexpected_accept, so a missing
+///   guard still fails.
+/// - observe: the map is sent as it is. The host adds no state field and drops
+///   none; drive reports a missing or an extra one as protocol_violation.
+/// - Anything thrown, a Future (the suite's Adapter is synchronous), or an
+///   observation that is not made of JSON values is answered with an error.
+///   Anything written to stdout, by the adapter or by a child process, goes to
+///   stderr instead.
+/// - hello: the host refuses a session at another protocol version, for another
+///   spec, or for a spec whose state fields or actions are not the ones this
+///   file was generated for. Regenerate the suite and the host together. Every
+///   other request before a successful hello is answered with an error.
+library;
+
+import 'dart:convert';
+import 'dart:ffi';
+import 'dart:io';
+
+import 'conformance_test.dart' as suite;
+
+const _protocol = 'adapter-wire.v1';
+const _schemaVersion = '1.0.0';
+const _rejectionKinds = <String>__KINDS__;
+const _spec = __SPEC__;
+const _state = <String>__STATE__;
+const _actions = <String, List<String>>__ACTIONS__;
+
+class _Refusal implements Exception {
+  final String message;
+  _Refusal(this.message);
+}
+
+/// Standard output as `fslc drive` reads it. File descriptor 1 is pointed at
+/// stderr, so that nothing the adapter prints reaches the wire.
+class _Wire {
+  static final _c = DynamicLibrary.process();
+  static final _dup = _c.lookupFunction<Int Function(Int), int Function(int)>('dup');
+  static final _dup2 =
+      _c.lookupFunction<Int Function(Int, Int), int Function(int, int)>('dup2');
+  static final _malloc =
+      _c.lookupFunction<Pointer<Uint8> Function(Size), Pointer<Uint8> Function(int)>('malloc');
+  static final _free =
+      _c.lookupFunction<Void Function(Pointer<Uint8>), void Function(Pointer<Uint8>)>('free');
+  static final _write = _c.lookupFunction<
+      IntPtr Function(Int, Pointer<Uint8>, Size),
+      int Function(int, Pointer<Uint8>, int)>('write');
+
+  final int _descriptor;
+
+  _Wire() : _descriptor = _dup(1) {
+    if (_descriptor < 0 || _dup2(2, 1) < 0) {
+      throw StateError('cannot point stdout at stderr');
+    }
+  }
+
+  void send(Map<String, Object?> response) {
+    // ASCII only, as the other hosts write it.
+    final text = jsonEncode(response).replaceAllMapped(RegExp(r'[^\x00-\x7f]'),
+        (unit) => '\\u${unit[0]!.codeUnitAt(0).toRadixString(16).padLeft(4, '0')}');
+    final line = ascii.encode('$text\n');
+    final memory = _malloc(line.length);
+    memory.asTypedList(line.length).setAll(0, line);
+    for (var sent = 0; sent < line.length;) {
+      final count = _write(_descriptor, memory + sent, line.length - sent);
+      if (count <= 0) exit(1); // nobody reads the wire any more
+      sent += count;
+    }
+    _free(memory);
+  }
+}
+
+Map<String, Object?> _error(String message) => {
+      'error': {'message': message},
+    };
+
+String _text(Object failure) => failure is _Refusal ? failure.message : '$failure';
+
+String _notWired(Object failure) {
+  final text = _text(failure);
+  return text.contains('adapter not wired') ? text : 'adapter not wired: $text';
+}
+
+/// A Future would pass for an answer that is not a rejection.
+T _synchronous<T>(T value, String call) {
+  if (value is Future) {
+    value.ignore();
+    throw _Refusal("$call returned a Future; the suite's Adapter is synchronous");
+  }
+  return value;
+}
+
+/// The names of a spec in one text, whatever order they come in.
+String _shape(Iterable<Object?> state, Iterable<(Object?, Iterable<Object?>)> actions) {
+  List<String> sorted(Iterable<Object?> names) => [for (final name in names) '$name']..sort();
+  return jsonEncode([
+    sorted(state),
+    sorted([
+      for (final (name, params) in actions) jsonEncode([name, sorted(params)]),
+    ]),
+  ]);
+}
+
+Map<String, Object?> _hello(Map<String, dynamic> request) {
+  final protocol = request['protocol'];
+  final version = request['schema_version'];
+  if (protocol != _protocol || version != _schemaVersion) {
+    return _error('this host speaks $_protocol $_schemaVersion only, not $protocol $version');
+  }
+  if (request['spec'] != _spec) {
+    return _error('this host was generated for the spec '
+        '$_spec, not ${request['spec']}');
+  }
+  final actions = [
+    for (final action in request['actions'] as List)
+      (action['name'] as Object?, action['params'] as List),
+  ];
+  if ({for (final (name, _) in actions) name}.length != actions.length) {
+    return _error('hello names an action twice');
+  }
+  final generated = _actions.entries.map((action) => (action.key, action.value));
+  if (_shape(request['state'] as List, actions) != _shape(_state, generated)) {
+    return _error('the spec $_spec has other state fields or actions than '
+        'this host was generated for: regenerate the suite and the host');
+  }
+  return {'type': 'hello', 'protocol': _protocol, 'schema_version': _schemaVersion};
+}
+
+Map<String, Object?> _stepResponse(suite.StepResult? result) {
+  if (result == null || result.ok) return {'ok': true};
+  return {
+    'ok': false,
+    if (_rejectionKinds.contains(result.kind)) 'kind': result.kind,
+  };
+}
+
+/// jsonEncode would call toJson() of an object the suite compares as it is.
+void _checkJson(Object? value, String path) {
+  if (value == null || value is bool || value is int || value is String) return;
+  if (value is double && value.isFinite) return;
+  if (value is List) {
+    for (final (index, item) in value.indexed) {
+      _checkJson(item, '$path[$index]');
+    }
+  } else if (value is Map) {
+    for (final MapEntry(:key, value: member) in value.entries) {
+      if (key is! String) {
+        throw _Refusal('observe(): the key $key in $path is not a String; the wire '
+            "writes a Map key as a string ('0', 'true', a member name)");
+      }
+      _checkJson(member, '$path.$key');
+    }
+  } else {
+    final what = value is double ? '$value' : 'a ${value.runtimeType}';
+    throw _Refusal('observe(): $path is $what, not a JSON value');
+  }
+}
+
+class _Session {
+  bool _greeted = false;
+  suite.Adapter? _adapter; // of the last successful reset
+
+  Map<String, Object?> answer(Map<String, dynamic> request) {
+    final kind = request['type'];
+    if (kind == 'hello') {
+      _greeted = false;
+      _adapter = null;
+      final response = _hello(request);
+      _greeted = response['type'] == 'hello';
+      return response;
+    }
+    if (!_greeted) throw _Refusal('$kind before a successful hello');
+    if (kind == 'reset') {
+      _adapter = null;
+      final suite.Adapter adapter;
+      try {
+        adapter = suite.makeAdapter();
+      } catch (failure) {
+        throw _Refusal(_notWired(failure));
+      }
+      // `void reset() async` is a legal override, so ask for what it returns.
+      _synchronous<Object?>((adapter as dynamic).reset(), 'reset()');
+      _adapter = adapter;
+      return {'ok': true};
+    }
+    if (kind != 'step' && kind != 'observe') throw _Refusal('unknown request type $kind');
+    final adapter = _adapter;
+    if (adapter == null) throw _Refusal('$kind before a successful reset');
+    if (kind == 'step') {
+      return _stepResponse(adapter.step(
+        request['action'] as String,
+        request['params'] as Map<String, dynamic>,
+      ));
+    }
+    final state = adapter.observe();
+    _checkJson(state, 'state');
+    return {'state': state};
+  }
+}
+
+void main() {
+  final wire = _Wire();
+  final session = _Session();
+  for (String? line; (line = stdin.readLineSync(encoding: utf8)) != null;) {
+    final Object? request;
+    try {
+      request = jsonDecode(line!);
+    } on FormatException catch (failure) {
+      wire.send(_error('not a JSON line: ${failure.message}'));
+      continue;
+    }
+    if (request is! Map<String, dynamic>) {
+      wire.send(_error('a request is a JSON object'));
+      continue;
+    }
+    if (request['type'] == 'bye') break;
+    Map<String, Object?> response;
+    try {
+      response = session.answer(request);
+    } catch (failure) {
+      response = _error(_text(failure));
+    }
+    wire.send(response);
+  }
+  exit(0);
+}

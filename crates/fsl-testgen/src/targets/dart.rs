@@ -5,7 +5,7 @@ use fsl_testgen_core::{GeneratedFile, Options, Target, TestgenInput, UnwiredAdap
 use serde_json::Value;
 
 use super::forbidden::append_forbidden;
-use super::{NOT_WIRED_MESSAGE, fail_header, one_file};
+use super::{NOT_WIRED_MESSAGE, fail_header, one_file, wire_host};
 
 /// Standalone package:test Dart conformance scaffold.
 pub struct Dart;
@@ -24,6 +24,10 @@ impl Target for Dart {
             "conformance_test.dart".to_owned(),
             emit(input, options.unwired),
         ))
+    }
+
+    fn wire_host(&self, input: &TestgenInput) -> Vec<GeneratedFile> {
+        vec![wire_host::dart(input)]
     }
 }
 

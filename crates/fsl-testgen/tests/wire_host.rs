@@ -30,10 +30,11 @@ use std::process::{Command, Output, Stdio};
 
 use serde_json::{Value, json};
 use support::{
-    TARGETS, cases, failure, pytest, python, repository_root, run, run_in, scratch, unwired_modes,
+    TARGETS, cases, failure, pytest, python, repository_root, run, scratch, unwired_modes,
 };
 
-const WITHOUT_HOST: [&str; 4] = ["swift", "kotlin", "dart", "phpunit"];
+#[path = "wire_host/languages.rs"]
+mod languages;
 
 fn fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -142,25 +143,31 @@ fn vitest_counter(module: &str, class: &str) -> PathBuf {
     directory
 }
 
+/// A file next to a project whose host is started in a way of its own: the
+/// command as a JSON array.
+const HOST_COMMAND: &str = "host-command.json";
+
 /// How the host in `directory` is started.
-fn host_command(directory: &Path) -> [String; 2] {
-    if directory.join("wire_host.mjs").exists() {
-        ["node".to_owned(), "wire_host.mjs".to_owned()]
+fn host_command(directory: &Path) -> Vec<String> {
+    if let Ok(text) = std::fs::read_to_string(directory.join(HOST_COMMAND)) {
+        serde_json::from_str(&text).expect("a JSON array of strings")
+    } else if directory.join("wire_host.mjs").exists() {
+        vec!["node".to_owned(), "wire_host.mjs".to_owned()]
     } else {
-        [python(), "wire_host.py".to_owned()]
+        vec![python(), "wire_host.py".to_owned()]
     }
 }
 
 /// Run the host in `directory` with `requests`, one per line.
 fn host(directory: &Path, requests: &[Value]) -> Output {
-    let [program, script] = host_command(directory);
+    let command = host_command(directory);
     let text = requests
         .iter()
         .map(|request| format!("{request}\n"))
         .collect::<String>();
     feed(
-        Command::new(program)
-            .arg(script)
+        Command::new(&command[0])
+            .args(&command[1..])
             .env("PYTHONDONTWRITEBYTECODE", "1")
             .current_dir(directory),
         text.into_bytes(),
@@ -276,35 +283,47 @@ fn error_message(response: &Value) -> &str {
 #[test]
 fn the_host_is_a_second_file_and_leaves_the_suite_alone() {
     for case in cases() {
-        for (target, suite, host) in [
-            ("pytest", "test_conformance.py", "wire_host.py"),
-            ("vitest", "conformance.test.ts", "wire_host.mjs"),
+        for (target, hosts) in [
+            ("pytest", &["wire_host.py"][..]),
+            ("vitest", &["wire_host.mjs"]),
+            ("swift", &["WireHost.swift", "wire_host.sh"]),
+            ("kotlin", &["WireHost.kt"]),
+            ("dart", &["wire_host.dart"]),
+            ("phpunit", &["wire_host.php"]),
         ] {
+            assert!(TARGETS.contains(&target));
             for (suffix, flags) in unwired_modes() {
+                if target == "kotlin" && !flags.is_empty() {
+                    continue; // refused, with or without a host
+                }
                 let directory = generate_for(target, &case.input, flags);
-                let mut written = std::fs::read_dir(&directory)
-                    .expect("read the output")
-                    .map(|entry| {
-                        entry
-                            .expect("entry")
-                            .file_name()
-                            .into_string()
-                            .expect("name")
-                    })
-                    .collect::<Vec<_>>();
-                written.sort();
-                assert_eq!(written, [suite, host], "{}", case.name);
+                let files = |directory: &Path| {
+                    std::fs::read_dir(directory)
+                        .expect("read the output")
+                        .map(|entry| {
+                            let path = entry.expect("entry").path();
+                            let name = path.file_name().expect("name").to_owned();
+                            (
+                                name.into_string().expect("UTF-8"),
+                                std::fs::read(path).expect("read a file"),
+                            )
+                        })
+                        .collect::<std::collections::BTreeMap<_, _>>()
+                };
+                let mut written = files(&directory);
                 assert_eq!(
-                    Ok(std::fs::read(directory.join(suite)).expect("suite")),
-                    case.expected(&format!("{target}{suffix}")),
-                    "{} {target}{suffix}: the suite changed",
+                    written,
+                    files(&generate_for(target, &case.input, flags)),
+                    "{} {target}: the host is not deterministic",
                     case.name
                 );
-                let again = generate_for(target, &case.input, flags);
+                for host in hosts {
+                    assert!(written.remove(*host).is_some(), "{} {host}", case.name);
+                }
                 assert_eq!(
-                    std::fs::read(directory.join(host)).expect("host"),
-                    std::fs::read(again.join(host)).expect("host"),
-                    "{} {target}: the host is not deterministic",
+                    written.into_values().map(Ok).collect::<Vec<_>>(),
+                    [case.expected(&format!("{target}{suffix}"))],
+                    "{} {target}{suffix}: the suite changed",
                     case.name
                 );
             }
@@ -331,7 +350,7 @@ fn parses(parser: &mut Command, host: &Path) {
 }
 
 #[test]
-fn the_host_needs_out_dir_and_a_target_that_has_one() {
+fn the_host_needs_out_dir() {
     let input = counter_input();
     for flags in [&["--wire-host"][..], &["--wire-host", "-o", "suite.py"][..]] {
         let mut args = vec!["generate", "--target", "pytest"];
@@ -344,32 +363,6 @@ fn the_host_needs_out_dir_and_a_target_that_has_one() {
                 "--wire-host writes the host as a second file: use --out-dir DIR".to_owned()
             )
         );
-    }
-    // The others have no host: refused, nothing written.
-    for target in WITHOUT_HOST {
-        assert!(TARGETS.contains(&target));
-        let directory = scratch("wire-host-frozen");
-        let done = run_in(
-            &directory,
-            &[
-                "generate",
-                "--target",
-                target,
-                "--wire-host",
-                "--out-dir",
-                ".",
-            ],
-            &input,
-        );
-        assert_eq!(
-            failure(&done),
-            (
-                4,
-                "target".to_owned(),
-                format!("target '{target}' has no wire host (docs/WIRE-HOST.md)")
-            )
-        );
-        assert_eq!(std::fs::read_dir(&directory).expect("read").count(), 0);
     }
 }
 
@@ -924,8 +917,9 @@ fn matches_the_direct_adapter(variant: &str, directory: &Path) {
     let fixtures = fsl_root.join("rust/fslc/tests/fixtures/drive");
     let spec = fixtures.join("counter.fsl");
     let direct = fixtures.join("counter_adapter.py");
-    let [program, script] = host_command(directory);
-    let through_host = drive(&fslc, &spec, directory, &[&program, &script]);
+    let command = host_command(directory);
+    let command = command.iter().map(String::as_str).collect::<Vec<_>>();
+    let through_host = drive(&fslc, &spec, directory, &command);
     let direct_route = drive(
         &fslc,
         &spec,

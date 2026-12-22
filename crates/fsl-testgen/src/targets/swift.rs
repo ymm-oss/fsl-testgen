@@ -9,7 +9,7 @@ use fsl_testgen_core::{GeneratedFile, Options, Target, TestgenInput, UnwiredAdap
 use serde_json::Value;
 
 use super::forbidden::append_forbidden;
-use super::{NOT_WIRED_MESSAGE, fail_header, one_file};
+use super::{NOT_WIRED_MESSAGE, fail_header, one_file, wire_host};
 
 /// Standalone Swift Testing conformance scaffold.
 pub struct Swift;
@@ -28,6 +28,10 @@ impl Target for Swift {
             "ConformanceTests.swift".to_owned(),
             emit(input, options.unwired),
         ))
+    }
+
+    fn wire_host(&self, input: &TestgenInput) -> Vec<GeneratedFile> {
+        wire_host::swift(input)
     }
 }
 

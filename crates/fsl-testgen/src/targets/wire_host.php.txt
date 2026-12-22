@@ -1,0 +1,276 @@
+<?php
+/*
+ * Auto-generated adapter-wire.v1 host for FSL spec.
+ * Source: __SOURCE__
+ * Source digest: __DIGEST__
+ *
+ * Puts the adapter of the PHPUnit suite generated with this file on
+ * adapter-wire.v1, so that `fslc drive` drives the same adapter the suite tests:
+ *
+ *     fslc drive SPEC --adapter-cmd php tests/wire_host.php
+ *
+ * There is nothing to edit here: wire makeAdapter() in the suite. The host needs
+ * what the suite needs, PHP and PHPUnit, on Linux or macOS. It loads the nearest
+ * vendor/autoload.php, looking from its own directory upwards; name another
+ * bootstrap file, or phpunit.phar, as its argument. It runs none of the suite's
+ * tests.
+ *
+ * It reads one request per line on stdin, calls the adapter, and writes one
+ * response per line on stdout. It judges nothing; `fslc drive` does. What the
+ * in-language contract leaves open, the host fills in:
+ *
+ * - reset: makeAdapter() of a new test case, then its reset(), as every
+ *   generated test starts; answered {"ok":true}.
+ * - step: an array whose 'ok' is false is a rejection. It is sent with its
+ *   'kind' when that is one of the wire's rejection kinds, and without one
+ *   otherwise. Anything else, null included, is answered {"ok":true}: if the
+ *   spec rejects that step, drive reports unexpected_accept, so a missing guard
+ *   still fails.
+ * - observe: the array is sent as it is. The host adds no state field and drops
+ *   none; drive reports a missing or an extra one as protocol_violation. PHP
+ *   writes a list and a map alike, so the types of the spec's state (SHAPES)
+ *   decide whether an array is a JSON array or an object.
+ * - Anything thrown, or an observation that is not made of JSON values, is
+ *   answered with an error. Anything written to stdout, by the adapter or by a
+ *   child process, goes to stderr instead.
+ * - hello: the host refuses a session at another protocol version, for another
+ *   spec, or for a spec whose state fields or actions are not the ones this
+ *   file was generated for. Regenerate the suite and the host together. Every
+ *   other request before a successful hello is answered with an error.
+ */
+declare(strict_types=1);
+
+final class FslWireHostRefusal extends \Exception
+{
+}
+
+final class FslWireHost
+{
+    private const PROTOCOL = 'adapter-wire.v1';
+    private const SCHEMA_VERSION = '1.0.0';
+    private const REJECTION_KINDS = __KINDS__;
+    private const SPEC = __SPEC__;
+    private const STATE = __STATE__;
+    private const ACTIONS = __ACTIONS__;
+    // Per state field: ['list', item], ['map', value], ['struct', fields],
+    // ['some', payload] for an Option in an Option, or null for a plain value.
+    private const SHAPES = __SHAPES__;
+    private const SUITE = __DIR__ . '/' . __SUITE__;
+
+    private ?\ReflectionClass $suite = null;
+    private ?string $loadError = null;
+    private bool $greeted = false;
+    private ?object $adapter = null; // of the last successful reset
+
+    public function __construct(?string $bootstrap)
+    {
+        try {
+            $this->suite = self::loadSuite($bootstrap);
+        } catch (\Throwable $failure) { // answered to hello, so drive reports it
+            $this->loadError = 'cannot load the adapter from ' . basename(self::SUITE) . ': '
+                . self::text($failure);
+        }
+    }
+
+    private static function loadSuite(?string $bootstrap): \ReflectionClass
+    {
+        for ($directory = __DIR__; $bootstrap === null; $directory = dirname($directory)) {
+            if (is_file("$directory/vendor/autoload.php")) {
+                $bootstrap = "$directory/vendor/autoload.php";
+            } elseif ($directory === dirname($directory)) {
+                throw new FslWireHostRefusal(
+                    'no vendor/autoload.php in ' . __DIR__ . ' or above it: install PHPUnit '
+                    . 'with Composer, or name a bootstrap file as the argument'
+                );
+            }
+        }
+        foreach ([$bootstrap, self::SUITE] as $file) {
+            if (!is_file($file)) {
+                throw new FslWireHostRefusal("no file $file");
+            }
+            require_once $file;
+        }
+        // Found by its file, so the suite may have been given a namespace.
+        foreach (get_declared_classes() as $class) {
+            $reflection = new \ReflectionClass($class);
+            if ($reflection->getFileName() === realpath(self::SUITE) && $reflection->hasMethod('makeAdapter')) {
+                return $reflection;
+            }
+        }
+        throw new FslWireHostRefusal('the suite has no makeAdapter()');
+    }
+
+    public function answer(array $request): array
+    {
+        $kind = $request['type'] ?? null;
+        if ($kind === 'hello') {
+            $this->greeted = false;
+            $this->adapter = null;
+            $response = $this->hello($request);
+            $this->greeted = ($response['type'] ?? null) === 'hello';
+            return $response;
+        }
+        if ($this->loadError !== null) {
+            throw new FslWireHostRefusal($this->loadError);
+        }
+        $name = is_string($kind) ? $kind : json_encode($kind);
+        if (!$this->greeted) {
+            throw new FslWireHostRefusal("$name before a successful hello");
+        }
+        if ($kind === 'reset') {
+            $this->adapter = null;
+            try {
+                $test = $this->suite->newInstance('fslWireHost');
+                $adapter = (new \ReflectionMethod($test, 'makeAdapter'))->invoke($test);
+            } catch (\Throwable $failure) {
+                throw new FslWireHostRefusal('adapter not wired: ' . self::text($failure));
+            }
+            $adapter->reset();
+            $this->adapter = $adapter;
+            return ['ok' => true];
+        }
+        if ($kind !== 'step' && $kind !== 'observe') {
+            throw new FslWireHostRefusal("unknown request type $name");
+        }
+        if ($this->adapter === null) {
+            throw new FslWireHostRefusal("$name before a successful reset");
+        }
+        if ($kind === 'step') {
+            $result = $this->adapter->step($request['action'], $request['params']);
+            if (($result['ok'] ?? null) !== false) {
+                return ['ok' => true];
+            }
+            $reason = $result['kind'] ?? null;
+            return in_array($reason, self::REJECTION_KINDS, true)
+                ? ['ok' => false, 'kind' => $reason]
+                : ['ok' => false];
+        }
+        return ['state' => self::json($this->adapter->observe(), ['struct', self::SHAPES], 'state')];
+    }
+
+    private function hello(array $request): array
+    {
+        $protocol = $request['protocol'] ?? null;
+        $version = $request['schema_version'] ?? null;
+        if ($protocol !== self::PROTOCOL || $version !== self::SCHEMA_VERSION) {
+            return self::error(
+                'this host speaks ' . self::PROTOCOL . ' ' . self::SCHEMA_VERSION
+                . " only, not $protocol $version"
+            );
+        }
+        if ($this->loadError !== null) {
+            return self::error($this->loadError);
+        }
+        if (($request['spec'] ?? null) !== self::SPEC) {
+            return self::error(
+                'this host was generated for the spec ' . self::SPEC . ", not {$request['spec']}"
+            );
+        }
+        $actions = array_map(fn (array $action): array => [$action['name'], $action['params']], $request['actions']);
+        if (count(array_unique(array_column($actions, 0))) !== count($actions)) {
+            return self::error('hello names an action twice');
+        }
+        if (self::names($request['state'], $actions) !== self::names(self::STATE, self::ACTIONS)) {
+            return self::error(
+                'the spec ' . self::SPEC . ' has other state fields or actions than this host was '
+                . 'generated for: regenerate the suite and the host'
+            );
+        }
+        return ['type' => 'hello', 'protocol' => self::PROTOCOL, 'schema_version' => self::SCHEMA_VERSION];
+    }
+
+    /** The names of a spec, whatever order they come in. */
+    private static function names(array $state, array $actions): array
+    {
+        $lines = [];
+        foreach ($actions as [$name, $params]) {
+            sort($params, SORT_STRING);
+            $lines[] = json_encode([$name, $params]);
+        }
+        sort($state, SORT_STRING);
+        sort($lines, SORT_STRING);
+        return [$state, $lines];
+    }
+
+    /** `$value` for json_encode(), which writes a map with the keys 0, 1, … as a list. */
+    private static function json(mixed $value, ?array $shape, string $path): mixed
+    {
+        if ($value === null || is_bool($value) || is_int($value) || is_string($value)
+            || (is_float($value) && is_finite($value))) {
+            return $value;
+        }
+        if (!is_array($value)) {
+            $what = is_float($value) ? (string) $value : 'a ' . get_debug_type($value);
+            throw new FslWireHostRefusal("observe(): $path is $what, not a JSON value");
+        }
+        [$kind, $of] = $shape ?? [array_is_list($value) ? 'list' : 'map', null];
+        if ($kind === 'list' && !array_is_list($value)) {
+            throw new FslWireHostRefusal("observe(): $path is a Seq or a Set, but its keys are not 0, 1, …");
+        }
+        $members = [];
+        foreach ($value as $key => $member) {
+            $members[$key] = self::json($member, match ($kind) {
+                'struct' => $of[$key] ?? null,
+                'some' => $key === 'value' ? $of : null,
+                default => $of,
+            }, $kind === 'list' ? "{$path}[$key]" : "$path.$key");
+        }
+        return $kind === 'list' ? $members : (object) $members;
+    }
+
+    public static function error(string $message): array
+    {
+        return ['error' => ['message' => $message]];
+    }
+
+    public static function text(\Throwable $failure): string
+    {
+        return $failure instanceof FslWireHostRefusal
+            ? $failure->getMessage()
+            : $failure::class . ': ' . $failure->getMessage();
+    }
+
+    /** @param resource $wire */
+    public static function serve(?string $bootstrap, $wire): void
+    {
+        $encode = fn (array $response): string => json_encode(
+            $response,
+            JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION
+        ) . "\n";
+        $host = new self($bootstrap);
+        while (($line = fgets(STDIN)) !== false) {
+            try {
+                $request = json_decode($line, true, 512, JSON_THROW_ON_ERROR);
+                if (!is_array($request) || ($line[0] ?? '') !== '{') {
+                    throw new FslWireHostRefusal('a request is a JSON object');
+                }
+                if (($request['type'] ?? null) === 'bye') {
+                    return;
+                }
+                $text = $encode($host->answer($request));
+            } catch (\Throwable $failure) {
+                $message = mb_scrub(self::text($failure), 'UTF-8');
+                $text = $encode(self::error($message));
+            }
+            fwrite($wire, $text);
+        }
+    }
+}
+
+// PHP cannot point its own file descriptor 1 elsewhere, so the host runs in a
+// child process: there, 1 is this process's stderr and 3 its stdout, the wire.
+// Nothing the adapter, PHP or a child process prints reaches the wire.
+if (($argv[1] ?? null) === '--serve') {
+    FslWireHost::serve($argv[2] ?? null, fopen('php://fd/3', 'w'));
+    exit(0);
+}
+$fslWireHost = proc_open(
+    [PHP_BINARY, __FILE__, '--serve', ...array_slice($argv, 1, 1)],
+    [0 => STDIN, 1 => STDERR, 2 => STDERR, 3 => STDOUT],
+    $fslWireHostPipes
+);
+if ($fslWireHost === false) {
+    fwrite(STDERR, 'cannot start ' . PHP_BINARY . "\n");
+    exit(1);
+}
+exit(proc_close($fslWireHost));

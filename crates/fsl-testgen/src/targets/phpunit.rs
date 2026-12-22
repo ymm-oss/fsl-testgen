@@ -9,7 +9,7 @@ use fsl_testgen_core::{GeneratedFile, Options, Target, TestgenInput, UnwiredAdap
 use serde_json::Value;
 
 use super::forbidden::append_forbidden;
-use super::{NOT_WIRED_MESSAGE, fail_header, one_file};
+use super::{NOT_WIRED_MESSAGE, fail_header, one_file, wire_host};
 
 /// Standalone `PHPUnit` conformance scaffold.
 pub struct PhpUnit;
@@ -24,11 +24,17 @@ impl Target for PhpUnit {
         input: &TestgenInput,
         options: &Options,
     ) -> Result<Vec<GeneratedFile>, String> {
-        Ok(one_file(
-            format!("{}ConformanceTest.php", safe_ident(input.spec_name())),
-            emit(input, options.unwired),
-        ))
+        Ok(one_file(suite_file(input), emit(input, options.unwired)))
     }
+
+    fn wire_host(&self, input: &TestgenInput) -> Vec<GeneratedFile> {
+        vec![wire_host::php(input)]
+    }
+}
+
+/// The file the suite is written to.
+pub(super) fn suite_file(input: &TestgenInput) -> String {
+    format!("{}ConformanceTest.php", safe_ident(input.spec_name()))
 }
 
 fn emit(input: &TestgenInput, unwired: UnwiredAdapter) -> String {

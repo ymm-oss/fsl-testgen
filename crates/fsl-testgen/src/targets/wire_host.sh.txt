@@ -1,0 +1,50 @@
+#!/bin/sh
+# Auto-generated adapter-wire.v1 host for FSL spec.
+# Source: __SOURCE__
+# Source digest: __DIGEST__
+#
+# Starts the test fslWireHost of WireHost.swift, next to this file, for
+#
+#     fslc drive SPEC --adapter-cmd sh Tests/APPTests/wire_host.sh
+#
+# `swift test` gives a test an empty stdin and prints its own lines on stdout.
+# So the requests and the responses go through two named pipes, and everything
+# `swift test` prints goes to stderr. Build the tests first
+# (`swift build --build-tests`): this script does not, since drive gives a
+# request 10 seconds. The arguments are passed to `swift test`, for example
+# `-c release`; build with the same ones.
+set -u
+root=$(cd "$(dirname "$0")" && pwd) || exit 1
+while [ ! -f "$root/Package.swift" ]; do
+  [ "$root" != / ] || { echo "wire_host.sh: no Package.swift above $0" >&2; exit 1; }
+  root=$(dirname "$root")
+done
+FSL_WIRE_HOST=$(mktemp -d) || exit 1
+FSL_WIRE_HOST_PID=$$
+export FSL_WIRE_HOST FSL_WIRE_HOST_PID
+writer=
+reader=
+stop() {
+  kill $writer $reader 2>/dev/null
+  rm -rf "$FSL_WIRE_HOST"
+}
+trap stop EXIT
+trap 'exit 1' HUP INT TERM
+mkfifo "$FSL_WIRE_HOST/requests" "$FSL_WIRE_HOST/responses" || exit 1
+# A background command reads /dev/null unless its stdin is named.
+exec 3<&0
+cat <&3 >"$FSL_WIRE_HOST/requests" &
+writer=$!
+cat <"$FSL_WIRE_HOST/responses" 3<&- &
+reader=$!
+swift test --package-path "$root" --skip-build --disable-xctest --filter 'fslWireHost\(\)' "$@" \
+  </dev/null >&2 3<&-
+status=$?
+if [ -e "$FSL_WIRE_HOST/started" ]; then
+  # The test opened the pipe and has closed it, so its reader ends by itself.
+  wait "$reader"
+else
+  echo "wire_host.sh: swift test did not run fslWireHost(); build the tests first: swift build --build-tests" >&2
+  [ "$status" != 0 ] || status=1
+fi
+exit "$status"

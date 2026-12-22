@@ -63,12 +63,12 @@ pub trait Target {
     /// The wire host of this target's suite (`generate --wire-host`): a
     /// program in the target language that puts the suite's adapter on
     /// `adapter-wire.v1`, so that `fslc drive` drives the same adapter the
-    /// suite tests. `None` for a target that has no host.
+    /// suite tests. Empty for a target that has no host.
     ///
-    /// The host is a file of its own; it never changes the files `generate`
+    /// The host has files of its own; it never changes the files `generate`
     /// returns.
-    fn wire_host(&self, input: &TestgenInput) -> Option<GeneratedFile> {
+    fn wire_host(&self, input: &TestgenInput) -> Vec<GeneratedFile> {
         let _ = input;
-        None
+        Vec::new()
     }
 }

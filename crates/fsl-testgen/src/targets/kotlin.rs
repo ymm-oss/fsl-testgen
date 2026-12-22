@@ -9,7 +9,7 @@ use fsl_testgen_core::{GeneratedFile, Options, Target, TestgenInput, UnwiredAdap
 use serde_json::Value;
 
 use super::forbidden::append_forbidden;
-use super::one_file;
+use super::{one_file, wire_host};
 
 /// The Kotlin variant: `--allow-unwired` is rejected for Kotlin.
 pub(super) const NOT_WIRED_MESSAGE: &str =
@@ -41,6 +41,10 @@ impl Target for Kotlin {
             format!("{}ConformanceTest.kt", safe_ident(input.spec_name())),
             emit(input),
         ))
+    }
+
+    fn wire_host(&self, input: &TestgenInput) -> Vec<GeneratedFile> {
+        vec![wire_host::kotlin(input)]
     }
 }
 

@@ -10,3 +10,7 @@ node_modules/
 /examples/*/tests/conformance.test.ts
 /examples/*/tests/test_conformance.py
 /examples/*/tests/wire_host.*
+
+# The test frameworks of the wire host tests
+/crates/fsl-testgen/tests/wire_host/dart/.dart_tool/
+/crates/fsl-testgen/tests/wire_host/php/vendor/

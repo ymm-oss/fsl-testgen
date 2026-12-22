@@ -289,12 +289,7 @@ fn generate(
                 .generate(&input, &options)
                 .map_err(|error| failure(FailureKind::Target, error))?;
             if arguments.wire_host {
-                files.push(target.wire_host(&input).ok_or_else(|| {
-                    failure(
-                        FailureKind::Target,
-                        format!("target '{target_name}' has no wire host (docs/WIRE-HOST.md)"),
-                    )
-                })?);
+                files.extend(target.wire_host(&input));
             }
             (files, FailureKind::Target)
         }

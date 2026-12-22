@@ -1,0 +1,44 @@
+// One state field of every kind of value the wire carries, and one parameter
+// of each kind that is not a number.
+spec Shapes {
+  type K = 0..1
+  enum Mode { Low, High }
+  struct Pair { at: K, mode: Mode }
+  state {
+    big: Int,
+    flag: Bool,
+    pair: Pair,
+    last: Option<K>,
+    inner: Option<Option<K>>,
+    count: Map<K, Int>,
+    seen: Map<Mode, Bool>,
+    keys: Set<K>,
+    order: Seq<K, 2>,
+    links: relation K -> K
+  }
+  init {
+    big = 4294967296
+    flag = false
+    pair = Pair { at: 0, mode: Low }
+    last = none
+    inner = none
+    forall k: K { count[k] = 0 }
+    forall m: Mode { seen[m] = false }
+    keys = Set {}
+    order = Seq {}
+    links = Set {}
+  }
+  action put(k: K, m: Mode, b: Bool) {
+    requires order.size() < 2
+    big = big + 1
+    flag = b
+    pair = Pair { at: k, mode: m }
+    inner = some(last)
+    last = some(k)
+    count[k] = count[k] + 1
+    seen[m] = true
+    keys = keys.add(k)
+    order = order.push(k)
+    links = links.add(k, k)
+  }
+}
