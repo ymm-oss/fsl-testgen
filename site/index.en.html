@@ -40,6 +40,17 @@
 <section class="paths"><h2 id="targets">Languages</h2>
 <table><tr><th>Language</th><th>Framework</th><th><code>--target</code></th><th>Connection to <code>fslc drive</code></th></tr><tr><td>TypeScript</td><td>Vitest</td><td><code>vitest</code></td><td>Generated (<code>--wire-host</code>)</td></tr><tr><td>Python</td><td>pytest</td><td><code>pytest</code></td><td>Generated (<code>--wire-host</code>)</td></tr><tr><td>Swift</td><td>Swift Testing</td><td><code>swift</code></td><td><a href="adapters.en.html#process">Write your own</a></td></tr><tr><td>Kotlin</td><td>kotlin.test</td><td><code>kotlin</code></td><td><a href="adapters.en.html#process">Write your own</a></td></tr><tr><td>Dart</td><td>package:test</td><td><code>dart</code></td><td><a href="adapters.en.html#process">Write your own</a></td></tr><tr><td>PHP</td><td>PHPUnit</td><td><code>phpunit</code></td><td><a href="adapters.en.html#process">Write your own</a></td></tr></table>
 <p>Other frameworks can be added with a <a href="https://github.com/ymm-oss/fsl-testgen/blob/main/docs/PLUGIN.md">plugin</a>.</p></section>
+<section class="paths"><h2 id="install">Install</h2>
+<p>With Node.js 18 or later, <code>npx</code> runs it right away on Linux (x64, arm64), macOS (Apple silicon) and Windows (x64).</p>
+<pre><code>npx --allow-remote=root https://github.com/ymm-oss/fsl-testgen/releases/download/v0.2.1/fsl-testgen-npm.tgz --version</code></pre>
+<p>To keep one version in a project, install it. After that, <code>npx fsl-testgen</code> runs it.</p>
+<pre><code>npm install --save-dev --allow-remote=root https://github.com/ymm-oss/fsl-testgen/releases/download/v0.2.1/fsl-testgen-npm.tgz
+npx fsl-testgen --version</code></pre>
+<ul><li><code>fsl-testgen</code> is not in the npm registry. Always install it from the URL above.</li><li>npm 12 refuses a package from a URL without <code>--allow-remote=root</code>. For <code>npm ci</code>, put <code>allow-remote=root</code> in the project's <code>.npmrc</code>.</li><li>Without Node.js, <a href="https://github.com/ymm-oss/fsl-testgen#the-executable-alone">install the executable alone</a>.</li></ul>
+<p>You also need <a href="https://fsl-lang.gitlab.io/fsl/intro/setup.en.html"><code>fslc</code></a>, which checks the spec. The npm package named <code>fslc</code> is an unrelated program.</p>
+<p>To let Claude Code do the work, install the <a href="https://github.com/ymm-oss/fsl-testgen/blob/main/skills/fsl-testgen/SKILL.md">skill</a> too.</p>
+<pre><code>mkdir -p ~/.claude/skills
+curl -fsSL https://github.com/ymm-oss/fsl-testgen/releases/latest/download/fsl-testgen-skill.tar.gz | tar -xz -C ~/.claude/skills</code></pre></section>
 <section class="paths"><h2 id="next">Read next</h2><div class="steps two"><div><h3><a href="start.en.html">Your first suite →</a></h3><p>Find a real defect in a small stamp card program.</p></div><div><h3><a href="adapters.en.html">Writing an adapter →</a></h3><p>The rules, how values map, and how to connect a service or a command.</p></div><div><h3><a href="https://fsl-lang.gitlab.io/fsl/intro/learn.en.html">Learn FSL →</a></h3><p>The FSL site teaches how to write a spec.</p></div><div><h3><a href="https://github.com/ymm-oss/fsl-testgen#agent-skill">Let an AI agent do it →</a></h3><p>Each release has a skill that teaches an agent to generate the suite, write the adapter and check it.</p></div></div></section>
 </main>
 <footer id="directory"><div class="frame">

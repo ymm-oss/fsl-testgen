@@ -4,7 +4,8 @@
 
     scripts/check_site.py
         links and anchors inside the site, the same sections and code in both
-        languages, and code blocks that show a file (`data-source`) equal to it
+        languages, code blocks that show a file (`data-source`) equal to it, and
+        downloads of the version in Cargo.toml
 
     scripts/check_site.py --fslc FSLC --fsl-testgen BIN --node-modules DIR
         also follow the tutorial with those programs and compare every result
@@ -13,6 +14,7 @@
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -76,6 +78,16 @@ def static_problems():
             other = pages.get(name.replace(".ja.", ".en."))
             if other is None or (page.ids, page.blocks) != (other.ids, other.blocks):
                 yield f"{name}: the English page has other sections or code"
+
+
+def version_problems():
+    """The documented downloads are those of the version in Cargo.toml."""
+    version = re.search(r'^version = "(.*)"$', (ROOT / "Cargo.toml").read_text(encoding="utf-8"), re.M)[1]
+    for path in [ROOT / "README.md", ROOT / "skills/fsl-testgen/SKILL.md", *sorted(SITE.glob("*.html"))]:
+        text = path.read_text(encoding="utf-8")
+        for found in re.findall(r"ymm-oss/fsl-testgen/(?:releases/download/)?v([0-9][^/]*)/", text):
+            if found != version:
+                yield f"{path.relative_to(ROOT)}: a download of {found}, but this is {version}"
 
 
 class Tutorial:
@@ -171,7 +183,7 @@ def main():
     programs = [options.fslc, options.fsl_testgen, options.node_modules]
     if any(programs) and not all(programs):
         parser.error("--fslc, --fsl-testgen and --node-modules go together")
-    problems = list(static_problems())
+    problems = [*static_problems(), *version_problems()]
     if all(programs):
         with tempfile.TemporaryDirectory() as scratch:
             tutorial = Tutorial(options)

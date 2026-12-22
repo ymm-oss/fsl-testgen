@@ -40,6 +40,17 @@
 <section class="paths"><h2 id="targets">対応する言語</h2>
 <table><tr><th>言語</th><th>テスト</th><th><code>--target</code></th><th><code>fslc drive</code> への接続</th></tr><tr><td>TypeScript</td><td>Vitest</td><td><code>vitest</code></td><td>自動生成（<code>--wire-host</code>）</td></tr><tr><td>Python</td><td>pytest</td><td><code>pytest</code></td><td>自動生成（<code>--wire-host</code>）</td></tr><tr><td>Swift</td><td>Swift Testing</td><td><code>swift</code></td><td><a href="adapters.ja.html#process">自分で書く</a></td></tr><tr><td>Kotlin</td><td>kotlin.test</td><td><code>kotlin</code></td><td><a href="adapters.ja.html#process">自分で書く</a></td></tr><tr><td>Dart</td><td>package:test</td><td><code>dart</code></td><td><a href="adapters.ja.html#process">自分で書く</a></td></tr><tr><td>PHP</td><td>PHPUnit</td><td><code>phpunit</code></td><td><a href="adapters.ja.html#process">自分で書く</a></td></tr></table>
 <p>ほかのテストフレームワークには、<a href="https://github.com/ymm-oss/fsl-testgen/blob/main/docs/PLUGIN.md">プラグイン</a>で対応できます。</p></section>
+<section class="paths"><h2 id="install">インストール</h2>
+<p>Node.js 18 以降があれば、<code>npx</code> ですぐに動かせます。Linux（x64・arm64）、macOS（Apple シリコン）、Windows（x64）に対応しています。</p>
+<pre><code>npx --allow-remote=root https://github.com/ymm-oss/fsl-testgen/releases/download/v0.2.1/fsl-testgen-npm.tgz --version</code></pre>
+<p>プロジェクトに版を固定して入れる場合は、次のとおりです。以後は <code>npx fsl-testgen</code> で動きます。</p>
+<pre><code>npm install --save-dev --allow-remote=root https://github.com/ymm-oss/fsl-testgen/releases/download/v0.2.1/fsl-testgen-npm.tgz
+npx fsl-testgen --version</code></pre>
+<ul><li><code>fsl-testgen</code> は npm には登録していません。必ず上の URL から入れてください。</li><li>npm 12 は、<code>--allow-remote=root</code> がないと URL からの導入を断ります。<code>npm ci</code> を使うなら、プロジェクトの <code>.npmrc</code> に <code>allow-remote=root</code> と書きます。</li><li>Node.js を使わない場合は、<a href="https://github.com/ymm-oss/fsl-testgen#the-executable-alone">実行ファイルだけを入れます</a>。</li></ul>
+<p>仕様を検証する <a href="https://fsl-lang.gitlab.io/fsl/intro/setup.ja.html"><code>fslc</code></a> も必要です。npm にある <code>fslc</code> は、無関係の別のプログラムです。</p>
+<p>Claude Code に作業を任せるなら、<a href="https://github.com/ymm-oss/fsl-testgen/blob/main/skills/fsl-testgen/SKILL.md">スキル</a>も入れます。</p>
+<pre><code>mkdir -p ~/.claude/skills
+curl -fsSL https://github.com/ymm-oss/fsl-testgen/releases/latest/download/fsl-testgen-skill.tar.gz | tar -xz -C ~/.claude/skills</code></pre></section>
 <section class="paths"><h2 id="next">次に読むもの</h2><div class="steps two"><div><h3><a href="start.ja.html">最初のテスト →</a></h3><p>スタンプカードの実装から、実際に不具合を1つ見つけます。</p></div><div><h3><a href="adapters.ja.html">アダプターの書き方 →</a></h3><p>守ること、値の対応、サービスやコマンドのつなぎ方です。</p></div><div><h3><a href="https://fsl-lang.gitlab.io/fsl/intro/learn.ja.html">FSL を学ぶ →</a></h3><p>仕様の書き方は、FSL のサイトで学べます。</p></div><div><h3><a href="https://github.com/ymm-oss/fsl-testgen#agent-skill">AI エージェントに任せる →</a></h3><p>リリースには、テスト作りからアダプター、確認までを教えるスキルが付いています。</p></div></div></section>
 </main>
 <footer id="directory"><div class="frame">
