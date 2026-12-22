@@ -98,9 +98,10 @@ The rules that decide whether the result means anything:
 
 ### 4. Run it and read the failures
 
-First see how much the suite covers: count the `forbidden` tests and the steps
-of the walk. With no `forbidden` test the suite cannot find a missing guard,
-however long the walk is; treat `fslc drive` as the main evidence.
+First see whether the spec declares a `forbidden` scenario
+(`grep -c '^ *forbidden ' spec.fsl`). Without one the suite cannot find a
+missing guard, however long its walk is; treat `fslc drive` as the main
+evidence.
 
 | Symptom | First suspect |
 |---|---|
@@ -146,8 +147,7 @@ the result is still `conformant`. Example: "no login after 5 wrong passwords"
 first refuses after 5 steps, so depth 4 misses an implementation that never
 locks and `--depth 5` finds it. For every guard, count the steps to the first
 state where that guard alone refuses, not counting the refused step, and use the
-largest number. On a small spec you can also raise `--depth` until `cases_run`
-stops growing. If that is too slow, say which guards were not reached.
+largest number. If that is too slow, say which guards were not reached.
 
 | Result | Meaning |
 |---|---|
@@ -175,14 +175,16 @@ the case with the same name in `fslc testplan spec.fsl --depth N`.
 
 `selection_coverage.uncovered` lists the transitions within the depth that the
 plan did not pick. **A difference can hide there**, and a larger `--depth` does
-not empty the list. When it is not empty, run every transition as well
-([references/adapters.md](references/adapters.md#every-transition)), or report
-the number as not checked.
+not empty the list; it usually grows. On a small spec, always run every
+transition as well
+([references/adapters.md](references/adapters.md#every-transition)). Otherwise
+report the number as not checked.
 
 ### 6. Show that the tests can fail
 
 Copy the project to a scratch directory, break the implementation there in one
-place, run both again, and compare with the run before. If there were failures
+place, run everything again (the suite, `fslc drive`, and every transition if
+you used it), and compare with the run before. If there were failures
 before, fix them in the copy first, so that the run starts from `conformant`;
 otherwise a guard that is already broken looks as if removing it changed
 nothing.

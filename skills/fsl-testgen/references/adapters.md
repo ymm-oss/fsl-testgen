@@ -147,6 +147,11 @@ that is not in it:
 const PRINTERS = ["lp-east", "lp-west"]; // Printer 0, 1
 const STATUSES: Record<string, string> = { ready: "Idle", printing: "Busy", jam: "Broken" };
 
+function printerName(value: unknown): string {
+  const name = PRINTERS[value as number];
+  if (name === undefined) throw new Error(`not a Printer: ${String(value)}`);
+  return name;
+}
 function toSpec(table: Record<string, string>, value: string): string {
   const found = table[value];
   if (found === undefined) throw new Error(`not in the spec: ${value}`);
@@ -193,9 +198,13 @@ sends all transitions up to a depth to the same adapter command, whatever its
 language, and prints the steps that show each difference:
 
 ```sh
-fslc conformance spec.fsl --depth 8 |
+fslc conformance spec.fsl --depth 12 |
   timeout 300 python3 path/to/skill/scripts/every_transition.py python3 tests/wire_host.py
 ```
+
+Raise `--depth` until the number of transitions stops growing: then every
+transition the spec can reach has been tried. If it does not stop, use the depth
+chosen for `fslc drive`.
 
 It does not report transitions whose start state the implementation cannot
 reach as passed: they are listed as "not checked". Use it next to `fslc drive`,
