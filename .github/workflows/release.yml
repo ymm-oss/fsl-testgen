@@ -23,6 +23,7 @@ concurrency:
 jobs:
   build:
     strategy:
+      fail-fast: false
       matrix:
         include:
           # musl: one static file that runs on any Linux distribution.
@@ -45,6 +46,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@1.98.0
         with:
           targets: ${{ matrix.target }}
+          # The components of rust-toolchain.toml: rustup would add the missing
+          # ones at the first cargo call, and that install fails on the runners.
+          components: rustfmt, clippy
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
@@ -85,6 +89,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@1.98.0
+        with:
+          components: rustfmt, clippy
       - uses: actions/download-artifact@v5
         with:
           path: dist
