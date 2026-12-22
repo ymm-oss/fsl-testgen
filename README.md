@@ -16,6 +16,34 @@ verification, scenarios, the refinement fold and a violation-free walk), so a
 suite is generated only for a spec that passed. `fsl-testgen` never reads the
 spec itself.
 
+## Installing
+
+Each [release](https://github.com/ymm-oss/fsl-testgen/releases) has one
+executable per platform, with its SHA-256 in a file next to it:
+
+| Platform | File |
+|---|---|
+| Linux x86-64 | `fsl-testgen-linux-x64` |
+| Linux arm64 | `fsl-testgen-linux-arm64` |
+| macOS, Apple silicon | `fsl-testgen-macos-arm64` |
+| Windows x86-64 | `fsl-testgen-windows-x64.exe` |
+
+```sh
+file=fsl-testgen-linux-x64
+url=https://github.com/ymm-oss/fsl-testgen/releases/latest/download
+curl -fsSLO "$url/$file" && curl -fsSLO "$url/$file.sha256"
+sha256sum -c "$file.sha256"        # macOS: shasum -a 256 -c "$file.sha256"
+mkdir -p ~/.local/bin && install -m 755 "$file" ~/.local/bin/fsl-testgen
+```
+
+The macOS binary is not signed with an Apple Developer ID. A file downloaded
+with `curl` runs; one downloaded with a browser is blocked until you run
+`xattr -d com.apple.quarantine` on it. For any other platform,
+[build it](#building).
+
+You also need [`fslc`](https://gitlab.com/fsl-lang/fsl), which writes the
+document `fsl-testgen` reads.
+
 ## Targets
 
 | Target | Framework | `--allow-unwired` |

@@ -114,3 +114,17 @@ together (the reader and the response schema must agree on a list of samples,
 and every request must validate against the request schema). Plugins live in
 other repositories, so a change an existing plugin cannot ignore needs a new
 `protocol` number, not an edit of protocol 1.
+
+## Releasing
+
+1. In a pull request, set `version` in `Cargo.toml` (and `Cargo.lock`) and write
+   `docs/release-notes/vX.Y.Z.md`, the body of the release.
+2. After the merge, run the `Release` workflow by hand on `main`
+   (`gh workflow run release.yml`). It builds and tests every platform and
+   publishes nothing.
+3. Tag that commit `vX.Y.Z` and push the tag. The workflow runs again and, when
+   every platform passed, publishes the release with its files.
+
+Never move or reuse a pushed tag; fix the problem and release the next version.
+If publishing failed and left a draft, delete the draft before running the
+failed job again.
