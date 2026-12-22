@@ -25,10 +25,13 @@ the suite: a passing suite with no `forbidden` test says nothing about guards.
 
 ## Before you start
 
-- `fslc --version` and `fsl-testgen --version`. If one is missing, say so and
-  point to <https://gitlab.com/fsl-lang/fsl> and
-  <https://github.com/ymm-oss/fsl-testgen/releases>; do not write a suite by
-  hand instead.
+- `fslc --version` and `fsl-testgen --version`. If `fsl-testgen` is a dependency
+  in the project's `package.json`, call it as `npx --no-install fsl-testgen`
+  everywhere below. If one is missing, say so and point to
+  <https://gitlab.com/fsl-lang/fsl> and
+  <https://github.com/ymm-oss/fsl-testgen#installing>; do not write a suite by
+  hand instead, and do not install `fslc` or `fsl-testgen` from the npm registry
+  (that `fslc` is an unrelated program, and `fsl-testgen` is not there).
 - **Choose the spec at the layer of the implementation.** Use the design-layer
   spec if there is one. A lower layer may add steps or guards, so the positive
   scenarios of an upper layer can fail a correct implementation. When there is

@@ -22,11 +22,13 @@
 <p>喫茶店のスタンプカードを題材に、仕様からテストを作り、実装の不具合を1つ見つけます。生成したテストは成功しますが、<code>fslc drive</code> で不具合が見つかります。</p>
 <details class="local-toc"><summary>このページ</summary><a href="#prepare">用意するもの</a><a href="#spec">1. 仕様を読む</a><a href="#code">2. 実装を読む</a><a href="#generate">3. テストを生成する</a><a href="#connect">4. 実装につなぐ</a><a href="#suite">5. テストを動かす</a><a href="#drive">6. fslc drive で動かす</a><a href="#every">7. すべての手順を試す</a><a href="#fix">8. 直して確かめる</a><a href="#after">このあと</a></details>
 <h2 id="prepare">用意するもの</h2>
-<ul><li><a href="https://fsl-lang.gitlab.io/fsl/intro/setup.ja.html"><code>fslc</code></a> 5.5.0 以降</li><li><a href="https://github.com/ymm-oss/fsl-testgen#installing"><code>fsl-testgen</code></a> 0.2.0 以降（<code>npx</code> でも動きます）</li><li>Node.js 22 以降と、手順の最後で使う Python 3</li></ul>
+<ul><li><a href="https://fsl-lang.gitlab.io/fsl/intro/setup.ja.html"><code>fslc</code></a> 5.5.0 以降</li><li>Node.js 22 以降と、手順の最後で使う Python 3</li></ul>
 <p>題材は<a href="https://github.com/ymm-oss/fsl-testgen/tree/main/examples/stamps">リポジトリの <code>examples/stamps</code></a> にあります。</p>
 <pre><code>git clone https://github.com/ymm-oss/fsl-testgen.git
 cd fsl-testgen/examples/stamps
-npm install</code></pre>
+npm install
+npm install --save-dev --allow-remote=root https://github.com/ymm-oss/fsl-testgen/releases/download/v0.2.1/fsl-testgen-npm.tgz</code></pre>
+<p>最後の行が <code>fsl-testgen</code> を入れます。<a href="index.ja.html#install">ほかの入れ方</a>にした場合は、以下の <code>npx fsl-testgen</code> を <code>fsl-testgen</code> と読み替えてください。</p>
 <h2 id="spec">1. 仕様を読む</h2>
 <p>カードは2枚、スタンプは1枚に4個までです。<code>requires</code> は、その操作ができる条件です。条件を満たさない操作は、断らなければなりません。</p>
 <pre><code data-file="stamps.fsl" data-source="examples/stamps/stamps.fsl">// Stamp cards of a cafe. Four stamps make a free drink.
@@ -95,7 +97,7 @@ export class StampCards {
 <h2 id="generate">3. テストを生成する</h2>
 <pre><code>mkdir -p tests
 fslc testgen-input stamps.fsl |
-  fsl-testgen generate --target vitest --wire-host --out-dir tests</code></pre>
+  npx fsl-testgen generate --target vitest --wire-host --out-dir tests</code></pre>
 <p><code>tests/</code> に2つのファイルができます。</p>
 <ul><li><code>conformance.test.ts</code>：Vitest のテスト</li><li><code>wire_host.mjs</code>：同じアダプターを <code>fslc drive</code> で使うための部品。編集は不要です。</li></ul>
 <p>この時点で <code>npx vitest run</code> を動かすと、4件すべてが「adapter not wired」で失敗します。まだ実装につないでいないので、これが正しい結果です。</p>
@@ -159,7 +161,7 @@ function makeAdapter(): Adapter {
 <blockquote><code>--depth</code> は、条件ごとに「その条件だけで断る状態」まで何手かかるかを数え、一番大きい数にします。断られる操作そのものは数えません。</blockquote>
 <h2 id="every">7. すべての手順を試す</h2>
 <p><code>fslc drive</code> は、範囲内の手順をすべて試すわけではありません。選ばなかった手順は、結果の <code>selection_coverage.uncovered</code> に並びます。小さな仕様なら、付属のスクリプトで全部を試せます。</p>
-<pre><code>curl -fsSLO https://raw.githubusercontent.com/ymm-oss/fsl-testgen/v0.2.0/skills/fsl-testgen/scripts/every_transition.py
+<pre><code>curl -fsSLO https://raw.githubusercontent.com/ymm-oss/fsl-testgen/v0.2.1/skills/fsl-testgen/scripts/every_transition.py
 fslc conformance stamps.fsl --depth 8 |
   python3 every_transition.py node tests/wire_host.mjs</code></pre>
 <pre><code>200 of 200 transitions checked, 12 differ

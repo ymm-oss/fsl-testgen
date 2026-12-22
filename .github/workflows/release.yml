@@ -108,7 +108,6 @@ jobs:
           cp "$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html" dist/RUST-LIBRARY-LICENSES.html
           tar -czf dist/fsl-testgen-skill.tar.gz -C skills fsl-testgen
           version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)
-          grep -qF "/v$version/fsl-testgen-npm.tgz" README.md
           scripts/npm_package.sh dist "$version"
           cd dist
           sha256sum fsl-testgen-skill.tar.gz > fsl-testgen-skill.tar.gz.sha256

@@ -22,11 +22,13 @@
 <p>Starting from the spec of a cafe's stamp cards, you generate a suite and find one defect in the implementation. The generated suite passes; <code>fslc drive</code> finds the defect.</p>
 <details class="local-toc"><summary>On this page</summary><a href="#prepare">What you need</a><a href="#spec">1. Read the spec</a><a href="#code">2. Read the implementation</a><a href="#generate">3. Generate the suite</a><a href="#connect">4. Connect the implementation</a><a href="#suite">5. Run the suite</a><a href="#drive">6. Run fslc drive</a><a href="#every">7. Try every step</a><a href="#fix">8. Fix it and check again</a><a href="#after">After this</a></details>
 <h2 id="prepare">What you need</h2>
-<ul><li><a href="https://fsl-lang.gitlab.io/fsl/intro/setup.en.html"><code>fslc</code></a> 5.5.0 or later</li><li><a href="https://github.com/ymm-oss/fsl-testgen#installing"><code>fsl-testgen</code></a> 0.2.0 or later (it also runs with <code>npx</code>)</li><li>Node.js 22 or later, and Python 3 for one of the last steps</li></ul>
+<ul><li><a href="https://fsl-lang.gitlab.io/fsl/intro/setup.en.html"><code>fslc</code></a> 5.5.0 or later</li><li>Node.js 22 or later, and Python 3 for one of the last steps</li></ul>
 <p>The example is in <a href="https://github.com/ymm-oss/fsl-testgen/tree/main/examples/stamps"><code>examples/stamps</code></a> of the repository.</p>
 <pre><code>git clone https://github.com/ymm-oss/fsl-testgen.git
 cd fsl-testgen/examples/stamps
-npm install</code></pre>
+npm install
+npm install --save-dev --allow-remote=root https://github.com/ymm-oss/fsl-testgen/releases/download/v0.2.1/fsl-testgen-npm.tgz</code></pre>
+<p>The last line installs <code>fsl-testgen</code>. If you <a href="index.en.html#install">installed it another way</a>, write <code>fsl-testgen</code> for <code>npx fsl-testgen</code> below.</p>
 <h2 id="spec">1. Read the spec</h2>
 <p>There are two cards, and a card holds up to four stamps. <code>requires</code> says when an action is allowed. When it does not hold, the action must be refused.</p>
 <pre><code data-file="stamps.fsl" data-source="examples/stamps/stamps.fsl">// Stamp cards of a cafe. Four stamps make a free drink.
@@ -95,7 +97,7 @@ export class StampCards {
 <h2 id="generate">3. Generate the suite</h2>
 <pre><code>mkdir -p tests
 fslc testgen-input stamps.fsl |
-  fsl-testgen generate --target vitest --wire-host --out-dir tests</code></pre>
+  npx fsl-testgen generate --target vitest --wire-host --out-dir tests</code></pre>
 <p>This writes two files to <code>tests/</code>:</p>
 <ul><li><code>conformance.test.ts</code>, the Vitest suite</li><li><code>wire_host.mjs</code>, which lets <code>fslc drive</code> use the same adapter. You do not edit it.</li></ul>
 <p>If you run <code>npx vitest run</code> now, all 4 tests fail with "adapter not wired". That is correct: nothing is connected yet.</p>
@@ -159,7 +161,7 @@ function makeAdapter(): Adapter {
 <blockquote>To choose <code>--depth</code>, count for each condition the steps to a state where that condition alone refuses, and use the largest number. Do not count the refused step itself.</blockquote>
 <h2 id="every">7. Try every step</h2>
 <p><code>fslc drive</code> does not try every step within the depth. The result lists the ones it left out in <code>selection_coverage.uncovered</code>. For a small spec, a script from this repository tries them all:</p>
-<pre><code>curl -fsSLO https://raw.githubusercontent.com/ymm-oss/fsl-testgen/v0.2.0/skills/fsl-testgen/scripts/every_transition.py
+<pre><code>curl -fsSLO https://raw.githubusercontent.com/ymm-oss/fsl-testgen/v0.2.1/skills/fsl-testgen/scripts/every_transition.py
 fslc conformance stamps.fsl --depth 8 |
   python3 every_transition.py node tests/wire_host.mjs</code></pre>
 <pre><code>200 of 200 transitions checked, 12 differ

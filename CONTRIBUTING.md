@@ -137,7 +137,8 @@ other repositories, so a change an existing plugin cannot ignore needs a new
 ## Releasing
 
 1. In a pull request, set `version` in `Cargo.toml` (and `Cargo.lock`) and in
-   the two `npx` URLs of `README.md`, and write
+   the download URLs of `README.md`, the skill and `site/`
+   (`scripts/check_site.py` lists the old ones), and write
    `docs/release-notes/vX.Y.Z.md`, the body of the release.
 2. After the merge, run the `Release` workflow by hand on `main`
    (`gh workflow run release.yml`). It builds and tests every platform and
