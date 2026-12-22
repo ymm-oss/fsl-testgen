@@ -23,13 +23,13 @@ spec itself.
 With Node.js 18 or later, `npx` downloads the release and runs it:
 
 ```sh
-npx --allow-remote=root https://github.com/ymm-oss/fsl-testgen/releases/download/v0.2.1/fsl-testgen-npm.tgz --version
+npx --allow-remote=root https://github.com/ymm-oss/fsl-testgen/releases/download/v0.3.0/fsl-testgen-npm.tgz --version
 ```
 
 To keep one version in a project, install it, and call it as `npx fsl-testgen`:
 
 ```sh
-npm install --save-dev --allow-remote=root https://github.com/ymm-oss/fsl-testgen/releases/download/v0.2.1/fsl-testgen-npm.tgz
+npm install --save-dev --allow-remote=root https://github.com/ymm-oss/fsl-testgen/releases/download/v0.3.0/fsl-testgen-npm.tgz
 ```
 
 The file holds the executables of all four platforms below and runs no install
