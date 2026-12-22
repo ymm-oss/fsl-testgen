@@ -94,8 +94,8 @@ jobs:
           - { language: phpunit, os: ubuntu-24.04, filter: "languages::phpunit" }
           - { language: swift, os: ubuntu-24.04, filter: "languages::swift" }
           # The published fslc for macOS is not needed for the hosts alone.
-          - { language: dart, os: macos-latest, filter: "languages::dart_host" }
-          - { language: swift, os: macos-latest, filter: "languages::swift_host" }
+          - { language: dart, os: macos-15, filter: "languages::dart_host" }
+          - { language: swift, os: macos-15, filter: "languages::swift_host" }
     runs-on: ${{ matrix.os }}
     env:
       FIXTURES: crates/fsl-testgen/tests/wire_host
