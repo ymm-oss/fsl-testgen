@@ -20,15 +20,16 @@ def is_option(value):
 
 
 def wire(value):
-    """A conformance value as adapters exchange it: an Option is null or its value."""
+    """A conformance value as adapters exchange it: an Option is null or its value.
+
+    An Option around an Option keeps the tag of its some, so that some(none)
+    ({"kind": "some", "value": null}) is not none (null).
+    """
     if is_option(value):
         if value["kind"] == "none":
             return None
         inner = value["value"]
-        if not is_option(inner):
-            return wire(inner)
-        # Only the inner layer of a nested Option stays tagged.
-        return {k: wire(v) if k == "value" else v for k, v in inner.items()}
+        return {"kind": "some", "value": wire(inner)} if is_option(inner) else wire(inner)
     if isinstance(value, dict):
         return {k: wire(v) for k, v in value.items()}
     if isinstance(value, list):
@@ -59,8 +60,12 @@ def main():
                 paths[target] = paths[state] + [vector["action"]]
                 queue.append(target)
 
-    adapter = subprocess.Popen(
-        sys.argv[1:], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    try:
+        adapter = subprocess.Popen(
+            sys.argv[1:], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    except OSError as error:
+        print(f"cannot start the adapter: {error}")
+        return 2
 
     def ask(**request):
         adapter.stdin.write(json.dumps(request) + "\n")

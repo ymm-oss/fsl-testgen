@@ -49,7 +49,7 @@ jobs:
             cmp "schemas/$name.v1.schema.json" "$RUNNER_TEMP/fsl/schemas/fslc/kernel/$name.v1.schema.json"
           done
           cmp schemas/adapter-wire.v1.schema.json "$RUNNER_TEMP/fsl/schemas/fslc/adapter/adapter-wire.v1.schema.json"
-      - name: fslc drive through the wire host
+      - name: fslc drive and the skill's every_transition.py through the wire host
         run: FSLC="$RUNNER_TEMP/fslc" FSL_ROOT="$RUNNER_TEMP/fsl" cargo test --locked --test wire_host -- --ignored
       - name: Compare with fslc testgen over specs/ and examples/
         run: |

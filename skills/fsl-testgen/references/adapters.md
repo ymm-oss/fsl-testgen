@@ -33,6 +33,10 @@ a forbidden scenario expects it: the test then compares the kind exactly.
 | `Map` | object with **string** keys, one for every key of the domain | `[String: Any]` | `Map` | `Map` | array by key |
 | `Seq`, `Set` | array (Python: `list`, not `tuple` or `set`) | `[Any]` | `List` | `List` | list |
 
+An `Option` whose value is itself an `Option` keeps a tag, so that "some, but
+empty" is not "none": `null`, or `{"kind": "some", "value": …}` around the inner
+one.
+
 Kotlin: read numeric parameters through `Number`, as in
 `(params["n"] as Number).toInt()`.
 

@@ -8,9 +8,10 @@
 //! response it writes against the definition its request calls for, and
 //! what it makes of each answer the in-language contract allows.
 //!
-//! The last test runs `fslc drive` through the host and needs fsl-lang/fsl:
+//! The ignored tests need fsl-lang/fsl:
 //! `FSLC=path/to/fslc FSL_ROOT=path/to/fsl cargo test --test wire_host --
-//! --ignored`. It shows that the class that passes the generated suite also
+//! --ignored`. One checks the skill's `every_transition.py`. The other runs
+//! `fslc drive` through the host and shows that the class that passes the generated suite also
 //! passes `fslc drive` through the host, and that for the broken variants of
 //! fsl's reference adapter the host route and the direct process adapter give
 //! the same `drive.v1` document.
@@ -61,14 +62,13 @@ fn generate(input: &str, flags: &[&str]) -> PathBuf {
     directory
 }
 
-/// Copy `module.py` of `tests/wire_host` next to the suite and bind
-/// `Adapter` to its `class`, as a user does by editing the class.
+/// Copy `module.py` of `tests/wire_host` (or `../pytest_run/module.py`) next
+/// to the suite and bind `Adapter` to its `class`, as a user does by editing
+/// the class.
 fn bind(directory: &Path, module: &str, class: &str) {
-    std::fs::copy(
-        fixture(&format!("{module}.py")),
-        directory.join(format!("{module}.py")),
-    )
-    .expect("copy the adapter");
+    let source = fixture(&format!("{module}.py"));
+    let module = module.rsplit('/').next().expect("module name");
+    std::fs::copy(source, directory.join(format!("{module}.py"))).expect("copy the adapter");
     let suite = directory.join("test_conformance.py");
     let mut text = std::fs::read_to_string(&suite).expect("read the suite");
     text.push_str(&format!("\n\nfrom {module} import {class} as Adapter\n"));
@@ -77,24 +77,32 @@ fn bind(directory: &Path, module: &str, class: &str) {
 
 /// Run `wire_host.py` in `directory` with `requests`, one per line.
 fn host(directory: &Path, requests: &[Value]) -> Output {
-    let mut child = Command::new(python())
-        .arg("wire_host.py")
-        .env("PYTHONDONTWRITEBYTECODE", "1")
-        .current_dir(directory)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap_or_else(|error| panic!("cannot run {}: {error}", python()));
     let text = requests
         .iter()
         .map(|request| format!("{request}\n"))
         .collect::<String>();
+    feed(
+        Command::new(python())
+            .arg("wire_host.py")
+            .env("PYTHONDONTWRITEBYTECODE", "1")
+            .current_dir(directory),
+        text.into_bytes(),
+    )
+}
+
+/// Run `command` with `input` on its stdin.
+fn feed(command: &mut Command, input: Vec<u8>) -> Output {
+    let mut child = command
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap_or_else(|error| panic!("cannot run {command:?}: {error}"));
     let mut pipe = child.stdin.take().expect("stdin");
     let writer = std::thread::spawn(move || {
-        let _ = pipe.write_all(text.as_bytes());
+        let _ = pipe.write_all(&input);
     });
-    let output = child.wait_with_output().expect("wait for the host");
+    let output = child.wait_with_output().expect("wait for the process");
     writer.join().expect("stdin writer");
     output
 }
@@ -754,6 +762,14 @@ fn the_counter_suite_passes_the_correct_class() {
     }
 }
 
+/// The `fslc` binary and the fsl checkout the ignored tests run against.
+fn fsl() -> (PathBuf, PathBuf) {
+    (
+        PathBuf::from(std::env::var_os("FSLC").expect("FSLC names an fslc binary")),
+        PathBuf::from(std::env::var_os("FSL_ROOT").expect("FSL_ROOT names a checkout")),
+    )
+}
+
 fn drive(fslc: &Path, spec: &Path, directory: &Path, adapter: &[&str]) -> (i32, Value) {
     let output = Command::new(fslc)
         .arg("drive")
@@ -776,8 +792,7 @@ fn drive(fslc: &Path, spec: &Path, directory: &Path, adapter: &[&str]) -> (i32, 
 #[test]
 #[ignore = "needs fsl-lang/fsl: FSLC=path/to/fslc FSL_ROOT=path/to/fsl cargo test --test wire_host -- --ignored"]
 fn fslc_drive_through_the_host_matches_the_direct_adapter() {
-    let fslc = PathBuf::from(std::env::var_os("FSLC").expect("FSLC names an fslc binary"));
-    let fsl_root = PathBuf::from(std::env::var_os("FSL_ROOT").expect("FSL_ROOT names a checkout"));
+    let (fslc, fsl_root) = fsl();
     let fixtures = fsl_root.join("rust/fslc/tests/fixtures/drive");
     let spec = fixtures.join("counter.fsl");
     let direct = fixtures.join("counter_adapter.py");
@@ -849,5 +864,118 @@ fn fslc_drive_through_the_host_matches_the_direct_adapter() {
             document["cases_run"], document["cases_planned"],
             "{variant}"
         );
+    }
+}
+
+/// The skill's script runs every transition of `fslc conformance` through the
+/// host: exit 0 when all of them agree, 1 with the defect when one differs, 2
+/// when the adapter does not run. The cart's state has an `Option` (`null` or
+/// its value on the wire), the box's an `Option` in an `Option` (tagged); for
+/// both, what the script takes for right is what `fslc drive` takes for right.
+#[test]
+#[ignore = "needs fsl-lang/fsl: FSLC=path/to/fslc FSL_ROOT=path/to/fsl cargo test --test wire_host -- --ignored"]
+fn every_transition_of_the_skill_finds_what_differs() {
+    let (fslc, fsl_root) = fsl();
+    let python = python();
+    let every_transition = |directory: &Path, vectors: &[u8], adapter: &[&str]| {
+        let output = feed(
+            Command::new(&python)
+                .arg(repository_root().join("skills/fsl-testgen/scripts/every_transition.py"))
+                .args(adapter)
+                .env("PYTHONDONTWRITEBYTECODE", "1")
+                .current_dir(directory),
+            vectors.to_vec(),
+        );
+        let text = String::from_utf8(output.stdout).expect("UTF-8");
+        let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+        (output.status.code(), text, stderr)
+    };
+    let fslc_prints = |command: &str, spec: &Path| {
+        let mut run = Command::new(&fslc);
+        run.arg(command).arg(spec);
+        if command == "conformance" {
+            run.args(["--depth", "4"]);
+        }
+        let output = run.output().expect("run fslc");
+        assert_eq!(output.status.code(), Some(0), "fslc {command} {spec:?}");
+        output.stdout
+    };
+    let host = [python.as_str(), "wire_host.py"];
+    let fixtures = fsl_root.join("rust/fslc/tests/fixtures");
+    for (spec, module, right, wrong, finding) in [
+        (
+            fixtures.join("drive/counter.fsl"),
+            "counter",
+            "Correct",
+            "MissingGuard",
+            "unexpected_accept close: ",
+        ),
+        (
+            fsl_root.join("specs/cart_v1.fsl"),
+            "../pytest_run/cart",
+            "Conforming",
+            "NonConforming",
+            "state_mismatch checkout: ",
+        ),
+        (
+            fixtures.join("nested_option_replay.fsl"),
+            "nested_option",
+            "Conforming",
+            "Flattened",
+            "state_mismatch fill: 1, for example wrap() fill()\n",
+        ),
+    ] {
+        let vectors = fslc_prints("conformance", &spec);
+        let document: Value = serde_json::from_slice(&vectors).expect("JSON");
+        let count = document["vectors"].as_array().expect("vectors").len();
+        let input = String::from_utf8(fslc_prints("testgen-input", &spec)).expect("UTF-8");
+
+        let directory = generate(&input, &[]);
+        bind(&directory, module, right);
+        assert_eq!(
+            every_transition(&directory, &vectors, &host),
+            (
+                Some(0),
+                format!("{count} of {count} transitions checked, 0 differ\n"),
+                String::new()
+            ),
+            "{module}.{right}"
+        );
+        let (code, driven) = drive(&fslc, &spec, &directory, &host);
+        assert_eq!(
+            (code, driven["result"].as_str()),
+            (0, Some("conformant")),
+            "{module}.{right}: {driven}"
+        );
+
+        let directory = generate(&input, &[]);
+        bind(&directory, module, wrong);
+        let (code, text, stderr) = every_transition(&directory, &vectors, &host);
+        assert_eq!(code, Some(1), "{module}.{wrong}: {text}{stderr}");
+        assert!(
+            text.lines()
+                .any(|line| format!("{line}\n").starts_with(finding)),
+            "{module}.{wrong}: {text}"
+        );
+    }
+
+    // The run does not happen: no such command, a process that ends without
+    // an answer, an adapter that is not wired.
+    let vectors = fslc_prints("conformance", &fixtures.join("drive/counter.fsl"));
+    let unwired = generate(&counter_input(), &[]);
+    for (adapter, reason) in [
+        (&["./no-such-adapter"][..], "cannot start the adapter: "),
+        (
+            &[&python, "-c", ""],
+            "stopped after 0 transitions: the adapter ended",
+        ),
+        (
+            &host,
+            "stopped after 0 transitions: adapter not wired: NotImplementedError",
+        ),
+    ] {
+        let (code, text, stderr) = every_transition(&unwired, &vectors, adapter);
+        assert_eq!(code, Some(2), "{adapter:?}: {text}{stderr}");
+        assert!(text.starts_with(reason), "{adapter:?}: {text}{stderr}");
     }
 }
