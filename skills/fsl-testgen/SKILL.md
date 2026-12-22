@@ -49,8 +49,10 @@ mkdir -p tests
 fslc testgen-input spec.fsl | fsl-testgen generate --target vitest -o tests/spec.conformance.test.ts
 ```
 
-`fsl-testgen targets` lists the targets. For `pytest`, prefer `--out-dir DIR
---wire-host`: it also writes `wire_host.py`, which step 5 uses.
+`fsl-testgen targets` lists the targets. For `pytest` and `vitest`, prefer
+`--out-dir DIR --wire-host`: it writes the suite as `test_conformance.py` or
+`conformance.test.ts` and next to it `wire_host.py` or `wire_host.mjs`, which
+step 5 uses. The names are fixed, so give each spec its own directory.
 
 When `fslc testgen-input` fails it prints its result instead of a document, and
 the pipe hides it: you only see an `input` error from `fsl-testgen`. Run
@@ -96,9 +98,10 @@ The rules that decide whether the result means anything:
 
 ### 4. Run it and read the failures
 
-First see how much the suite covers: count the `forbidden` tests and the steps
-of the walk. With no `forbidden` test the suite cannot find a missing guard,
-however long the walk is; treat `fslc drive` as the main evidence.
+First see whether the spec declares a `forbidden` scenario
+(`grep -c '^ *forbidden ' spec.fsl`). Without one the suite cannot find a
+missing guard, however long its walk is; treat `fslc drive` as the main
+evidence.
 
 | Symptom | First suspect |
 |---|---|
@@ -121,17 +124,20 @@ not refuse the step or cap the value in the adapter to hide it.
 ### 5. Drive the same adapter
 
 ```sh
-fslc drive spec.fsl --adapter-cmd python3 tests/wire_host.py
+fslc drive spec.fsl --adapter-cmd python3 tests/wire_host.py   # pytest
+fslc drive spec.fsl --adapter-cmd node tests/wire_host.mjs     # vitest
 ```
 
 `--adapter-cmd` takes the rest of the line, so put it last. If the result is
 `adapter_unavailable`, read the message: `python3` must be the interpreter that
 has pytest, because the host imports the suite, and the project root is not on
 the import path, so a project that is not installed needs `PYTHONPATH=.` in front
-of `fslc`. Only `pytest` has a generated host; for
-another language write a small process adapter around the same class
-([references/adapters.md](references/adapters.md#a-process-adapter)), and start
-it with, for example, `--adapter-cmd node_modules/.bin/tsx tests/drive-adapter.ts`.
+of `fslc`. The hosts use the binding you made in the suite; do not edit them. The
+Vitest host reads the project's `vitest.config` or `vite.config`, but not
+`setupFiles` or `environment`. If your `fsl-testgen` refuses `--wire-host` for
+`vitest`, it is version 0.1.0. For it, and for the other targets, write a small
+process adapter around the same class
+([references/adapters.md](references/adapters.md#a-process-adapter)).
 `fslc drive` refuses a `compose` spec: drive its components. A request may take
 10 seconds; raise `--adapter-timeout` for a slow implementation.
 
@@ -141,8 +147,7 @@ the result is still `conformant`. Example: "no login after 5 wrong passwords"
 first refuses after 5 steps, so depth 4 misses an implementation that never
 locks and `--depth 5` finds it. For every guard, count the steps to the first
 state where that guard alone refuses, not counting the refused step, and use the
-largest number. On a small spec you can also raise `--depth` until `cases_run`
-stops growing. If that is too slow, say which guards were not reached.
+largest number. If that is too slow, say which guards were not reached.
 
 | Result | Meaning |
 |---|---|
@@ -170,14 +175,16 @@ the case with the same name in `fslc testplan spec.fsl --depth N`.
 
 `selection_coverage.uncovered` lists the transitions within the depth that the
 plan did not pick. **A difference can hide there**, and a larger `--depth` does
-not empty the list. When it is not empty, run every transition as well
-([references/adapters.md](references/adapters.md#every-transition)), or report
-the number as not checked.
+not empty the list; it usually grows. On a small spec, always run every
+transition as well
+([references/adapters.md](references/adapters.md#every-transition)). Otherwise
+report the number as not checked.
 
 ### 6. Show that the tests can fail
 
 Copy the project to a scratch directory, break the implementation there in one
-place, run both again, and compare with the run before. If there were failures
+place, run everything again (the suite, `fslc drive`, and every transition if
+you used it), and compare with the run before. If there were failures
 before, fix them in the copy first, so that the run starts from `conformant`;
 otherwise a guard that is already broken looks as if removing it changed
 nothing.
@@ -194,7 +201,7 @@ small. Delete the copy.
 ### 7. Regenerate when the spec changes
 
 A suite is a snapshot: it does not notice that the spec moved on. Run step 1
-again, redo the binding edit, and regenerate `wire_host.py` with the suite. If
+again, redo the binding edit, and regenerate the wire host with the suite. If
 the edit is forgotten every test fails as unwired, so nothing passes silently.
 In CI, run `fslc drive`, which always reads the current spec, or compare the
 `Source digest` in the header of a `pytest` suite with the spec's SHA-256. A

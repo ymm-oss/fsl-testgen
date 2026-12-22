@@ -91,19 +91,20 @@ the old suite checked that the new one cannot.
 `fslc drive` steps an implementation through the spec's test plan and judges
 every answer with the Monitor while it runs. It talks to a process adapter
 over `adapter-wire.v1`, JSON lines on stdin and stdout. With `--wire-host`,
-the `pytest` target also writes `wire_host.py`, which puts the suite's
-`Adapter` on that wire, so the adapter is written once:
+the `pytest` target also writes `wire_host.py` and the `vitest` target
+`wire_host.mjs`, which put the suite's adapter on that wire, so the adapter is
+written once:
 
 ```sh
 fslc testgen-input cart.fsl | fsl-testgen generate --target pytest --wire-host --out-dir tests
-fslc drive cart.fsl --adapter-cmd python3 tests/wire_host.py
+fslc drive cart.fsl --adapter-cmd python3 tests/wire_host.py   # vitest: node tests/wire_host.mjs
 ```
 
 The wire is stricter than the suite. The host fills in what the suite leaves
 open (a step that returns nothing is accepted, a rejection kind the wire does
 not know is dropped, an exception is an error) and judges nothing.
 [docs/WIRE-HOST.md](docs/WIRE-HOST.md) has the rules, and says why the other
-five targets have no host yet.
+four targets have no host yet.
 
 ## Command line
 
@@ -126,8 +127,8 @@ fsl-testgen --version
   `conformance_test.dart`, `<Spec>ConformanceTest.php`). Needed for a target
   that generates more than one file.
 - `--wire-host`: also write the suite's wire host, a second file that lets
-  `fslc drive` drive the same adapter (below). Needs `--out-dir`. Only
-  `pytest` has one.
+  `fslc drive` drive the same adapter (below). Needs `--out-dir`.
+  `pytest` and `vitest` have one.
 - `--spec-path PATH`: where the spec is. The document records only the file
   name of the spec (`source.name`). No built-in target reads the option: no
   built-in suite refers to the spec. A plugin is told.

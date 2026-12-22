@@ -32,9 +32,18 @@ cargo clippy --all-targets --locked -- -D warnings
 cargo test --locked
 ```
 
-CI also downloads the published `fslc` named in `.github/workflows/ci.yml`
-(`FSLC_VERSION`) and checks this repository against it: the schema copies are
-that release's, `fslc drive` runs through the wire host, and
+The tests of the Vitest wire host are ignored by default. They need Node.js and
+the Vitest pinned in `crates/fsl-testgen/tests/wire_host/package-lock.json`:
+
+```sh
+npm ci --ignore-scripts --prefix crates/fsl-testgen/tests/wire_host
+cargo test --locked --test wire_host -- --ignored vitest_host vitest_adapter
+```
+
+CI runs them too. It also downloads the published `fslc` named in
+`.github/workflows/ci.yml` (`FSLC_VERSION`) and checks this repository against
+it: the schema copies are that release's, `fslc drive` and the skill's
+`every_transition.py` run through the wire hosts, and
 `scripts/compare_with_fslc.py` finds no difference. When FSL releases a new
 version, change `FSLC_VERSION`, `FSLC_SHA256` and `FSL_COMMIT` together.
 

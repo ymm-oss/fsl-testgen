@@ -4,7 +4,7 @@ use fsl_testgen_core::render::{fill_template, json_inline, json_rows};
 use fsl_testgen_core::{GeneratedFile, Options, Target, TestgenInput, UnwiredAdapter};
 use serde_json::Value;
 
-use super::{NOT_WIRED_MESSAGE, fail_header, one_file};
+use super::{NOT_WIRED_MESSAGE, fail_header, one_file, wire_host};
 
 /// Standalone Vitest conformance scaffold.
 pub struct Vitest;
@@ -27,6 +27,10 @@ impl Target for Vitest {
             "conformance.test.ts".to_owned(),
             emit(input, options.unwired),
         ))
+    }
+
+    fn wire_host(&self, input: &TestgenInput) -> Option<GeneratedFile> {
+        Some(wire_host::vitest(input))
     }
 }
 

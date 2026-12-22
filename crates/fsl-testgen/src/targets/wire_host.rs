@@ -1,21 +1,25 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! The wire host of the pytest suite (`generate --target pytest --wire-host`):
-//! `wire_host.py`, which puts the suite's `Adapter` on `adapter-wire.v1` so
-//! that `fslc drive` drives the same class the suite tests.
+//! The wire hosts (`generate --wire-host`): `wire_host.py` for the pytest
+//! suite and `wire_host.mjs` for the Vitest suite. Each puts its suite's
+//! adapter on `adapter-wire.v1` so that `fslc drive` drives the same adapter
+//! the suite tests.
 //!
 //! The contract is fsl-lang/fsl's `docs/design/DESIGN-adapter-wire.md`
 //! ("What path G does differently, and why it stays") and the copy of its
-//! schema in `schemas/adapter-wire.v1.schema.json`. The host judges nothing;
+//! schema in `schemas/adapter-wire.v1.schema.json`. A host judges nothing;
 //! it only fills in what the in-language contract leaves out
 //! (`docs/WIRE-HOST.md`).
 
-use fsl_testgen_core::render::{python_literal, python_string};
+use fsl_testgen_core::render::{json_inline, python_literal};
 use fsl_testgen_core::{GeneratedFile, TestgenInput};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 /// The file the host is written to, next to `test_conformance.py`.
 pub(super) const PYTHON_HOST: &str = "wire_host.py";
+
+/// The file the host is written to, next to `conformance.test.ts`.
+pub(super) const VITEST_HOST: &str = "wire_host.mjs";
 
 /// `$defs/rejection_kind` of `adapter-wire.v1`: the kinds a rejection may
 /// carry on the wire. Any other kind an adapter returns is dropped.
@@ -222,30 +226,62 @@ if __name__ == '__main__':
 
 /// `wire_host.py` for the pytest suite of `input`.
 pub(super) fn python(input: &TestgenInput) -> GeneratedFile {
-    let digest = input.document()["source"]["digest"]
-        .as_str()
-        .unwrap_or_default();
-    let kinds = Value::from(REJECTION_KINDS.to_vec());
-    let state = Value::from(input.state_order().to_vec());
     let actions = input
         .actions()
         .iter()
         .map(|action| (action.name.clone(), Value::from(action.params.clone())))
         .collect::<Map<_, _>>();
+    host(
+        PYTHON_HOST,
+        TEMPLATE,
+        input,
+        &Value::Object(actions),
+        |value| python_literal(value, &[]),
+    )
+}
+
+/// `wire_host.mjs` for the Vitest suite of `input`.
+pub(super) fn vitest(input: &TestgenInput) -> GeneratedFile {
+    // Pairs, not an object: `__proto__` is no member of an object literal.
+    let actions = input
+        .actions()
+        .iter()
+        .map(|action| json!([action.name, action.params]))
+        .collect::<Value>();
+    host(
+        VITEST_HOST,
+        include_str!("wire_host.mjs.txt"),
+        input,
+        &actions,
+        json_inline,
+    )
+}
+
+/// Fill `template`: its header from the source, its constants with `literal`.
+fn host(
+    path: &str,
+    template: &str,
+    input: &TestgenInput,
+    actions: &Value,
+    literal: impl Fn(&Value) -> String,
+) -> GeneratedFile {
+    let digest = input.document()["source"]["digest"]
+        .as_str()
+        .unwrap_or_default();
     // In the order the slots appear in the template.
     let content = fill(
-        TEMPLATE,
+        template,
         &[
             ("__SOURCE__", input.source_name().to_owned()),
             ("__DIGEST__", digest.to_owned()),
-            ("__KINDS__", python_literal(&kinds, &[])),
-            ("__SPEC__", python_string(input.spec_name())),
-            ("__STATE__", python_literal(&state, &[])),
-            ("__ACTIONS__", python_literal(&Value::Object(actions), &[])),
+            ("__KINDS__", literal(&json!(REJECTION_KINDS))),
+            ("__SPEC__", literal(&json!(input.spec_name()))),
+            ("__STATE__", literal(&json!(input.state_order()))),
+            ("__ACTIONS__", literal(actions)),
         ],
     );
     GeneratedFile {
-        path: PYTHON_HOST.to_owned(),
+        path: path.to_owned(),
         content,
     }
 }

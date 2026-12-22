@@ -14,7 +14,12 @@ fslc drive ../counter.fsl --adapter-cmd python3 wire_host.py  # path D: fslc dri
 
 The contract is fsl-lang/fsl's `docs/design/DESIGN-adapter-wire.md`. Its schema
 is copied in [`schemas/adapter-wire.v1.schema.json`](../schemas/README.md).
-The host is rendered like the suite. It reads no spec and judges nothing:
+`--target vitest --wire-host` writes `wire_host.mjs` next to
+`conformance.test.ts`, for the suite's `makeAdapter()`
+([below](#the-vitest-host)). The two hosts keep the same rules; this page
+describes them for pytest first and then says where the Vitest host differs.
+
+A host is rendered like the suite. It reads no spec and judges nothing:
 `fslc drive` judges every answer with the Monitor. Like the suite, it is
 generated for one spec; regenerate both when the spec changes.
 
@@ -88,37 +93,108 @@ Return the representation the suite's `Adapter` docstring describes (`int`
 for integers, `bool` for `Bool`, lists for `Seq` and `Set`, string keys for a
 `Map`) and the suite and the wire agree.
 
+## The Vitest host
+
+```sh
+fslc testgen-input counter.fsl | fsl-testgen generate --target vitest --wire-host --out-dir tests
+npx vitest run                                               # path G
+fslc drive counter.fsl --adapter-cmd node tests/wire_host.mjs  # path D
+```
+
+Wire `makeAdapter()` in `conformance.test.ts` and nothing else. The host needs
+Node.js and the project's `vitest`, no TypeScript runner. This repository runs
+it with Vitest 5 in CI; it also passed the same tests with 3.2 and 4.1.
+
+### How it reaches the adapter
+
+The suite's bytes are `fslc testgen`'s, so they cannot be changed to help: the
+suite does not export its adapter, and importing it outside Vitest fails. The
+host loads the suite through Vite, which Vitest brings with it
+(`createViteServer` of `vitest/node`). On the copy in memory it adds one line
+that exports `adapter` and `makeAdapter`, and it answers the suite's
+`import … from "vitest"` with an empty `test`, so that no test runs. The file
+on disk does not change.
+
+The alternatives, and why not:
+
+- **A second `makeAdapter()` in the host.** No loading trick, but a second
+  binding to edit after every regeneration, which can come to name another
+  adapter than the suite's. It also needs a TypeScript runner such as `tsx`,
+  which resolves imports in its own way and not with the project's
+  configuration.
+- **A host that is itself a Vitest test.** It could import the adapter the way
+  the suite does, but Vitest owns stdin and stdout and reports the run as a
+  test, and the suite's `makeAdapter()` would still not be exported.
+- **Cutting `makeAdapter()` out of the source text.** It breaks as soon as the
+  user adds an import or a helper.
+
+The host uses the nearest `vitest.config.*` or `vite.config.*`, looking from its
+own directory upwards, so aliases and Vite plugins work as they do for the suite.
+It sets `VITEST` and `NODE_ENV=test` as Vitest does. What belongs to the test
+runner is not applied: `setupFiles`, `globalSetup`, `environment` (`jsdom`),
+`test.alias`, `test.env`, and `vi` or `expect` used by the adapter.
+
+### Where it differs from the pytest host
+
+- **One adapter for the session.** The suite calls `makeAdapter()` once, when it
+  is loaded, followed by one `reset()` and one `observe()`, and then only
+  `reset()` before every test. The host uses that same adapter and calls
+  `reset()` for every `reset`. State that `reset()` forgets to clear is found by
+  drive, as by the suite; a new adapter each time would hide it.
+- **An unwired suite** (`makeAdapter()` throws) answers `hello`, then every
+  `reset` with `adapter not wired: …`, also when it was generated with
+  `--allow-unwired`. A suite that cannot be loaded, or a missing `vitest`, is an
+  `error` to `hello`.
+- **A Promise is an error.** The suite's `Adapter` is synchronous. A Promise
+  from `step` is not a rejection and would otherwise count as accepted.
+- **An observation must be plain JSON values.** `JSON.stringify` writes `NaN`
+  and an `undefined` array element as `null`, which is what an `Option` without
+  a value is, and a `Map` or a `Set` as `{}`. The host answers these, an
+  `undefined` member, a `bigint` and an instance of a class with an `error` that
+  names the place.
+- **A child process.** Node.js cannot redirect its own file descriptor 1. The
+  host starts itself again with descriptor 1 on stderr and the wire on
+  descriptor 3, so `console.log`, a raw write and the output of a child process
+  all go to stderr.
+
+The suite and drive judge these values differently:
+
+| `observe()` returns | The suite | `fslc drive` through the host |
+|---|---|---|
+| an instance of a class for a struct or a `Map` | compares its fields: can pass | refused by the host with an `error` |
+| `-0` for an `Int` field | not strictly equal to `0`: fails | JSON `0`: passes |
+
 ## Which targets have a host
 
-Only `pytest`. `--wire-host` with any other built-in target is refused
+`pytest` and `vitest`. `--wire-host` with any other built-in target is refused
 (exit code 4, `target`), and with an external target it is a usage error
 (exit code 2): plugin protocol 1 has no such option. A plugin that has a host
 returns it as one more file ([PLUGIN.md](PLUGIN.md)).
 
 The `vitest`, `swift`, `kotlin`, `dart` and `phpunit` suites are byte for byte
-what `fslc testgen` prints, and a host must not change them. In two of them a
-second file cannot reach the adapter at all: the Vitest suite's
-`makeAdapter()` is not exported, and the Swift suite's lives in a test target,
-which no executable can import. The other three could be reached from a second
-file (a top-level Kotlin function, a Dart import, a PHPUnit subclass). Each is
-a host of its own, tested by running it through `fslc drive`; that needs the
-toolchains these tests do not have yet.
+what `fslc testgen` prints, and a host must not change them. In the four without
+a host a second file could reach the adapter in these ways: in Kotlin and Dart
+`makeAdapter()` is a public top-level function; in PHPUnit it is a protected
+method of a final class, which only reflection can call; in Swift it lives in a
+test target, which no executable can import. Each is a host of its own and is
+added when these tests can run it through `fslc drive`.
 
 ## Tests
 
-`crates/fsl-testgen/tests/wire_host.rs` runs the generated host with Python:
-every response is checked against the `reply_to_*` definition of its request
-in the schema copy, and each rule above has a request that shows it. It also
-runs the generated suite on `counter.fsl`, the spec of fsl's `fslc drive`
-reference adapter (`crates/fsl-testgen/tests/wire_host/`). One test needs
-fsl-lang/fsl and is ignored by default:
+`crates/fsl-testgen/tests/wire_host.rs` runs the generated hosts with Python and
+Node.js: every response is checked against the `reply_to_*` definition of its
+request in the schema copy, and each rule above has a request that shows it. It
+also runs the generated suites on `counter.fsl`, the spec of fsl's `fslc drive`
+reference adapter (`crates/fsl-testgen/tests/wire_host/`). The tests of the
+Vitest host and those that need fsl-lang/fsl are ignored by default:
 
 ```sh
+npm ci --ignore-scripts --prefix crates/fsl-testgen/tests/wire_host
 FSLC=path/to/fslc FSL_ROOT=path/to/fsl cargo test --test wire_host -- --ignored
 ```
 
-It runs `fslc drive` through the host for the correct class and the four
-broken ones, and runs drive with fsl's direct process adapter
-(`counter_adapter.py`) for the same variants: the two `drive.v1` documents
-are equal for every variant. It also checks that the schema copy and the
-checked-in counter input are what that fsl has.
+They run `fslc drive` through each host for the correct adapter and the four
+broken ones, and run drive with fsl's direct process adapter
+(`counter_adapter.py`) for the same variants: the `drive.v1` documents are equal
+for every variant. They also check that the schema copy and the checked-in
+counter input are what that fsl has.

@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "description": "The Vitest the generated suite and host are run with by tests/wire_host.rs",
+  "devDependencies": {
+    "vitest": "5.1.2"
+  }
+}
