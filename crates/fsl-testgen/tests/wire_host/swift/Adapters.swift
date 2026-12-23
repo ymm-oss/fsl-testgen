@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // The adapters of counter.py, loose.py and shapes.fsl for the Swift Testing
 // suite. FSL_FIXTURE names the one makeAdapter() returns.
-#if canImport(Darwin)
-import Darwin
-#else
-import Glibc
-#endif
+import Foundation
 
 func fixtureAdapter() -> any Adapter {
     let name = String(cString: getenv("FSL_FIXTURE"))
@@ -71,7 +67,13 @@ final class Loose: Adapter {
             let text = "written to file descriptor 1\n"
             _ = write(1, text, text.utf8.count)
         case "hang": while true { usleep(1000) }
-        case "child_process": _ = system("echo printed by a child process")
+        case "child_process":
+            // It inherits stdout. (system() is not available on macOS.)
+            let child = Process()
+            child.executableURL = URL(fileURLWithPath: "/bin/echo")
+            child.arguments = ["printed by a child process"]
+            try! child.run()
+            child.waitUntilExit()
         case "count_instances": observation = ["count": Self.created, "mode": "Open"]
         case "echo": observation = ["count": params["value"]!, "mode": "Open"]
         case "observe":

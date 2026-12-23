@@ -19,7 +19,7 @@ while [ ! -f "$root/Package.swift" ]; do
   [ "$root" != / ] || { echo "wire_host.sh: no Package.swift above $0" >&2; exit 1; }
   root=$(dirname "$root")
 done
-FSL_WIRE_HOST=$(mktemp -d) || exit 1
+FSL_WIRE_HOST=$(mktemp -d "${TMPDIR:-/tmp}/fsl-wire-host.XXXXXX") || exit 1
 FSL_WIRE_HOST_PID=$$
 export FSL_WIRE_HOST FSL_WIRE_HOST_PID
 writer=
