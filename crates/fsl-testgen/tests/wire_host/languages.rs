@@ -79,14 +79,24 @@ fn kotlin_classpath() -> String {
     path + ":" + &variable("JUNIT_CONSOLE")
 }
 
-/// Run a command that has to succeed.
+/// Run a compiler that has to succeed. `swift build` itself sometimes crashes
+/// (a segmentation fault, about once in 40 builds with Swift 6.4), so a compiler
+/// that a signal ended is started once more; one that reports an error is not.
 fn succeed(command: &mut Command) {
-    let output = command
-        .output()
-        .unwrap_or_else(|error| panic!("cannot run {command:?}: {error}"));
+    let mut run = || {
+        command
+            .output()
+            .unwrap_or_else(|error| panic!("cannot run {command:?}: {error}"))
+    };
+    let mut output = run();
+    if output.status.code().is_none() {
+        eprintln!("the compiler ended with {}; once more", output.status);
+        output = run();
+    }
     assert!(
         output.status.success(),
-        "{command:?}\n{}{}",
+        "{command:?}: {}\n{}{}",
+        output.status,
         String::from_utf8_lossy(&output.stdout),
         String::from_utf8_lossy(&output.stderr)
     );
