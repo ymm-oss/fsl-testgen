@@ -29,8 +29,8 @@ impl Target for Vitest {
         ))
     }
 
-    fn wire_host(&self, input: &TestgenInput) -> Option<GeneratedFile> {
-        Some(wire_host::vitest(input))
+    fn wire_host(&self, input: &TestgenInput) -> Vec<GeneratedFile> {
+        vec![wire_host::vitest(input)]
     }
 }
 

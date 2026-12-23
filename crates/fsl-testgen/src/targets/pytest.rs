@@ -36,8 +36,8 @@ impl Target for Pytest {
         ))
     }
 
-    fn wire_host(&self, input: &TestgenInput) -> Option<GeneratedFile> {
-        Some(wire_host::python(input))
+    fn wire_host(&self, input: &TestgenInput) -> Vec<GeneratedFile> {
+        vec![wire_host::python(input)]
     }
 }
 

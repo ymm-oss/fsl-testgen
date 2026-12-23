@@ -1,0 +1,269 @@
+/*
+ * Auto-generated adapter-wire.v1 host for FSL spec.
+ * Source: __SOURCE__
+ * Source digest: __DIGEST__
+ *
+ * Puts the adapter of the suite generated with this file on adapter-wire.v1, so
+ * that `fslc drive` drives the same adapter the suite tests:
+ *
+ *     fslc drive SPEC --adapter-cmd java -cp TEST_RUNTIME_CLASSPATH FslWireHost
+ *
+ * There is nothing to edit here: wire makeAdapter() in the suite. The two files
+ * belong to the same source set and the same package: if you give the suite a
+ * `package` line, give this file the same one. The host needs a JVM and the
+ * suite's own classpath, nothing else. It runs none of the suite's tests.
+ *
+ * It reads one request per line on stdin, calls the adapter, and writes one
+ * response per line on stdout. It judges nothing; `fslc drive` does. What the
+ * in-language contract leaves open, the host fills in:
+ *
+ * - reset: a new makeAdapter(), then its reset(), as every generated test
+ *   starts; answered {"ok":true}.
+ * - step: a StepResult whose `ok` is false is a rejection. It is sent with its
+ *   `kind` when that is one of the wire's rejection kinds, and without one
+ *   otherwise. Anything else, null included, is answered {"ok":true}: if the
+ *   spec rejects that step, drive reports unexpected_accept, so a missing guard
+ *   still fails.
+ * - observe: the map is sent as it is. The host adds no state field and drops
+ *   none; drive reports a missing or an extra one as protocol_violation.
+ * - Anything thrown, or an observation that is not made of JSON values, is
+ *   answered with an error. What the adapter prints goes to stderr. A child
+ *   process that inherits stdout still writes on the wire, and drive then
+ *   reports protocol_violation: a JVM cannot redirect its file descriptors.
+ * - hello: the host refuses a session at another protocol version, for another
+ *   spec, or for a spec whose state fields or actions are not the ones this
+ *   file was generated for. Regenerate the suite and the host together. Every
+ *   other request before a successful hello is answered with an error.
+ */
+import java.io.FileDescriptor
+import java.io.FileOutputStream
+import kotlin.system.exitProcess
+
+object FslWireHost {
+    private const val PROTOCOL = "adapter-wire.v1"
+    private const val SCHEMA_VERSION = "1.0.0"
+    private val REJECTION_KINDS: List<String> = __KINDS__
+    private const val SPEC = __SPEC__
+    private val STATE: List<String> = __STATE__
+    private val ACTIONS: Map<String, List<String>> = __ACTIONS__
+
+    private class Refusal(message: String) : Exception(message)
+
+    private var greeted = false
+    private var adapter: Adapter? = null // of the last successful reset
+
+    @JvmStatic
+    fun main(args: Array<String>) {
+        val wire = FileOutputStream(FileDescriptor.out)
+        System.setOut(System.err)
+        fun send(response: Map<String, Any?>) = wire.write((write(response, "response") + "\n").toByteArray())
+        for (line in System.`in`.bufferedReader(Charsets.UTF_8).lineSequence()) {
+            val request = try {
+                Json(line).document()
+            } catch (failure: Refusal) {
+                send(error("not a JSON line: ${failure.message}"))
+                continue
+            }
+            if (request !is Map<*, *>) {
+                send(error("a request is a JSON object"))
+                continue
+            }
+            if (request["type"] == "bye") break
+            // A Throwable: an unwired adapter may be a TODO(), which is an Error.
+            val response = try {
+                answer(request)
+            } catch (failure: Throwable) {
+                error(text(failure))
+            }
+            send(response)
+        }
+        exitProcess(0)
+    }
+
+    private fun error(message: String) = mapOf("error" to mapOf("message" to message))
+
+    private fun text(failure: Throwable): String =
+        if (failure is Refusal) failure.message!!
+        else "${failure::class.java.simpleName}: ${failure.message}"
+
+    private fun answer(request: Map<*, *>): Map<String, Any?> {
+        val kind = request["type"]
+        if (kind == "hello") {
+            greeted = false
+            adapter = null
+            val response = hello(request)
+            greeted = response["type"] == "hello"
+            return response
+        }
+        if (!greeted) throw Refusal("$kind before a successful hello")
+        if (kind == "reset") {
+            adapter = null
+            val made = make() ?: throw Refusal(ADAPTER_NOT_WIRED)
+            made.reset()
+            adapter = made
+            return mapOf("ok" to true)
+        }
+        if (kind != "step" && kind != "observe") throw Refusal("unknown request type $kind")
+        val adapter = adapter ?: throw Refusal("$kind before a successful reset")
+        if (kind == "observe") {
+            // Written here, so that a value JSON does not have is this request's error.
+            return mapOf("state" to adapter.observe().also { write(it, "state") })
+        }
+        @Suppress("UNCHECKED_CAST")
+        val result = adapter.step(request["action"] as String, request["params"] as Map<String, Any?>)
+        return when {
+            result == null || result.ok -> mapOf("ok" to true)
+            result.kind in REJECTION_KINDS -> mapOf("ok" to false, "kind" to result.kind)
+            else -> mapOf("ok" to false)
+        }
+    }
+
+    // Nullable whatever return type the wired makeAdapter() has.
+    private fun make(): Adapter? = try {
+        makeAdapter()
+    } catch (failure: Throwable) {
+        throw Refusal("adapter not wired: ${text(failure)}")
+    }
+
+    private fun hello(request: Map<*, *>): Map<String, Any?> {
+        val protocol = request["protocol"]
+        val version = request["schema_version"]
+        if (protocol != PROTOCOL || version != SCHEMA_VERSION) {
+            return error("this host speaks $PROTOCOL $SCHEMA_VERSION only, not $protocol $version")
+        }
+        if (request["spec"] != SPEC) {
+            return error("this host was generated for the spec $SPEC, not ${request["spec"]}")
+        }
+        val actions = (request["actions"] as List<*>).map { it as Map<*, *> }
+            .map { it["name"] to (it["params"] as List<*>).toSet() }
+        if (actions.map { it.first }.toSet().size != actions.size) {
+            return error("hello names an action twice")
+        }
+        if ((request["state"] as List<*>).toSet() != STATE.toSet() ||
+            actions.toMap() != ACTIONS.mapValues { it.value.toSet() }
+        ) {
+            return error(
+                "the spec $SPEC has other state fields or actions than this host was " +
+                    "generated for: regenerate the suite and the host",
+            )
+        }
+        return mapOf("type" to "hello", "protocol" to PROTOCOL, "schema_version" to SCHEMA_VERSION)
+    }
+
+    /** `value` as JSON; the suite's equality has no other values than these. */
+    private fun write(value: Any?, path: String): String = when (value) {
+        null -> "null"
+        is Boolean, is Byte, is Short, is Int, is Long -> value.toString()
+        is Float, is Double ->
+            if ((value as Number).toDouble().isFinite()) value.toString()
+            else throw Refusal("observe(): $path is $value, not a JSON value")
+        is String -> quoted(value)
+        is List<*> -> value.withIndex().joinToString(",", "[", "]") { write(it.value, "$path[${it.index}]") }
+        is Map<*, *> -> value.entries.joinToString(",", "{", "}") { (key, member) ->
+            if (key !is String) {
+                throw Refusal(
+                    "observe(): the key $key in $path is not a String; the wire writes " +
+                        "a Map key as a string (\"0\", \"true\", a member name)",
+                )
+            }
+            "${quoted(key)}:${write(member, "$path.$key")}"
+        }
+        else -> throw Refusal("observe(): $path is a ${value::class.java.simpleName}, not a JSON value")
+    }
+
+    private fun quoted(value: String): String = value.map {
+        when {
+            it == '"' || it == '\\' -> "\\$it"
+            it in ' '..'~' -> it.toString()
+            else -> "\\u%04x".format(it.code)
+        }
+    }.joinToString("", "\"", "\"")
+
+    /** A JSON reader: the Kotlin standard library has none. */
+    private class Json(private val text: String) {
+        private var at = 0
+
+        fun document(): Any? = value().also {
+            blank()
+            if (at != text.length) fail()
+        }
+
+        private fun fail(): Nothing = throw Refusal("unexpected text at character $at")
+
+        private fun blank() {
+            while (at < text.length && text[at] in " \t\r\n") at++
+        }
+
+        private fun next(): Char = if (at < text.length) text[at] else fail()
+
+        private fun take(expected: String) {
+            if (!text.startsWith(expected, at)) fail()
+            at += expected.length
+        }
+
+        private fun value(): Any? {
+            blank()
+            return when (next()) {
+                '{' -> members('}') { string().also { blank(); take(":") } to value() }.toMap()
+                '[' -> members(']') { value() }
+                '"' -> string()
+                't' -> true.also { take("true") }
+                'f' -> false.also { take("false") }
+                'n' -> null.also { take("null") }
+                else -> number()
+            }
+        }
+
+        private fun <T> members(end: Char, member: () -> T): List<T> {
+            at++
+            blank()
+            if (next() == end) return emptyList<T>().also { at++ }
+            val all = mutableListOf<T>()
+            while (true) {
+                blank()
+                all += member()
+                blank()
+                if (next() == end) return all.also { at++ }
+                take(",")
+            }
+        }
+
+        private fun string(): String {
+            take("\"")
+            val out = StringBuilder()
+            while (true) {
+                val character = next()
+                at++
+                if (character == '"') return out.toString()
+                if (character != '\\') {
+                    out.append(character)
+                    continue
+                }
+                val escape = next()
+                at++
+                when (escape) {
+                    'u' -> {
+                        val code = text.substring(at, minOf(at + 4, text.length)).toIntOrNull(16) ?: fail()
+                        out.append(code.toChar())
+                        at += 4
+                    }
+                    'b' -> out.append('\b')
+                    'f' -> out.append('\u000c')
+                    'n' -> out.append('\n')
+                    'r' -> out.append('\r')
+                    't' -> out.append('\t')
+                    '"', '\\', '/' -> out.append(escape)
+                    else -> fail()
+                }
+            }
+        }
+
+        /** An Int, or a Long where the suite's literal is one: outside 32 bits. */
+        private fun number(): Number {
+            val start = at
+            while (at < text.length && text[at] in "+-.0123456789Ee") at++
+            val digits = text.substring(start, at)
+            return digits.toIntOrNull() ?: digits.toLongOrNull() ?: digits.toDoubleOrNull() ?: fail()
+        }
+    }
+}

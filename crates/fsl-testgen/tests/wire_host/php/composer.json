@@ -1,0 +1,11 @@
+{
+  "name": "fsl-testgen/wire-host-fixture",
+  "description": "The PHPUnit that runs the generated suite and wire_host.php",
+  "license": "Apache-2.0",
+  "require-dev": {
+    "phpunit/phpunit": "^12.0"
+  },
+  "config": {
+    "platform": { "php": "8.3.0" }
+  }
+}

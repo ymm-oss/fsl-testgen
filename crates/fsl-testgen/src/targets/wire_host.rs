@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! The wire hosts (`generate --wire-host`): `wire_host.py` for the pytest
-//! suite and `wire_host.mjs` for the Vitest suite. Each puts its suite's
-//! adapter on `adapter-wire.v1` so that `fslc drive` drives the same adapter
-//! the suite tests.
+//! The wire hosts (`generate --wire-host`), one per built-in target. Each puts
+//! its suite's adapter on `adapter-wire.v1` so that `fslc drive` drives the
+//! same adapter the suite tests.
 //!
 //! The contract is fsl-lang/fsl's `docs/design/DESIGN-adapter-wire.md`
 //! ("What path G does differently, and why it stays") and the copy of its
@@ -11,9 +10,11 @@
 //! it only fills in what the in-language contract leaves out
 //! (`docs/WIRE-HOST.md`).
 
-use fsl_testgen_core::render::{json_inline, python_literal};
+use fsl_testgen_core::render::{Language, json_inline, literal, python_literal, quoted};
 use fsl_testgen_core::{GeneratedFile, TestgenInput};
 use serde_json::{Map, Value, json};
+
+use super::phpunit;
 
 /// The file the host is written to, next to `test_conformance.py`.
 pub(super) const PYTHON_HOST: &str = "wire_host.py";
@@ -257,6 +258,165 @@ pub(super) fn vitest(input: &TestgenInput) -> GeneratedFile {
     )
 }
 
+/// `wire_host.dart` for the package:test suite of `input`.
+pub(super) fn dart(input: &TestgenInput) -> GeneratedFile {
+    let list = |names: &[String]| format!("[{}]", quoted_list(names, Language::Dart));
+    let actions = action_list(input, |name, params| {
+        format!("{}: {}", quoted(name, Language::Dart), list(params))
+    });
+    write_host(
+        "wire_host.dart",
+        include_str!("wire_host.dart.txt"),
+        input,
+        &names(input, Language::Dart, list, format!("{{{actions}}}")),
+    )
+}
+
+/// `WireHost.kt` for the kotlin.test suite of `input`.
+pub(super) fn kotlin(input: &TestgenInput) -> GeneratedFile {
+    let list =
+        |names: &[String]| format!("listOf<String>({})", quoted_list(names, Language::Kotlin));
+    let actions = action_list(input, |name, params| {
+        format!("{} to {}", quoted(name, Language::Kotlin), list(params))
+    });
+    write_host(
+        "WireHost.kt",
+        include_str!("wire_host.kt.txt"),
+        input,
+        &names(
+            input,
+            Language::Kotlin,
+            list,
+            format!("mapOf<String, List<String>>({actions})"),
+        ),
+    )
+}
+
+/// `wire_host.php` for the `PHPUnit` suite of `input`.
+pub(super) fn php(input: &TestgenInput) -> GeneratedFile {
+    let list = |names: &[String]| format!("[{}]", quoted_list(names, Language::Php));
+    let actions = action_list(input, |name, params| {
+        format!("[{}, {}]", quoted(name, Language::Php), list(params))
+    });
+    let mut slots = names(input, Language::Php, list, format!("[{actions}]"));
+    slots.push(("__SHAPES__", literal(&state_shapes(input), Language::Php)));
+    slots.push((
+        "__SUITE__",
+        quoted(&phpunit::suite_file(input), Language::Php),
+    ));
+    write_host(
+        "wire_host.php",
+        include_str!("wire_host.php.txt"),
+        input,
+        &slots,
+    )
+}
+
+/// `WireHost.swift` for the Swift Testing suite of `input`, and
+/// `wire_host.sh`, which starts it.
+pub(super) fn swift(input: &TestgenInput) -> Vec<GeneratedFile> {
+    let list = |names: &[String]| format!("[{}]", quoted_list(names, Language::Swift));
+    let actions = action_list(input, |name, params| {
+        format!("({}, {})", quoted(name, Language::Swift), list(params))
+    });
+    vec![
+        write_host(
+            "WireHost.swift",
+            include_str!("wire_host.swift.txt"),
+            input,
+            &names(input, Language::Swift, list, format!("[{actions}]")),
+        ),
+        write_host("wire_host.sh", include_str!("wire_host.sh.txt"), input, &[]),
+    ]
+}
+
+fn quoted_list(names: &[String], language: Language) -> String {
+    names
+        .iter()
+        .map(|name| quoted(name, language))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+fn action_list(input: &TestgenInput, action: impl Fn(&str, &[String]) -> String) -> String {
+    input
+        .actions()
+        .iter()
+        .map(|item| action(&item.name, &item.params))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// The slots every host has after its header, for a typed `language`.
+fn names(
+    input: &TestgenInput,
+    language: Language,
+    list: impl Fn(&[String]) -> String,
+    actions: String,
+) -> Vec<(&'static str, String)> {
+    vec![
+        ("__KINDS__", list(&REJECTION_KINDS.map(str::to_owned))),
+        ("__SPEC__", quoted(input.spec_name(), language)),
+        ("__STATE__", list(input.state_order())),
+        ("__ACTIONS__", actions),
+    ]
+}
+
+/// The shape of each state field, for a language whose lists and maps are one
+/// type (`SHAPES` in `wire_host.php.txt`). Without a kernel (a compose root,
+/// which `fslc drive` refuses) every shape is `null`.
+fn state_shapes(input: &TestgenInput) -> Value {
+    let kernel = &input.document()["kernel"];
+    let fields = input
+        .state_order()
+        .iter()
+        .map(|name| (name.clone(), Value::Null))
+        .chain(
+            kernel["state"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|field| {
+                    let name = field["name"].as_str()?;
+                    Some((name.to_owned(), shape(&field["type"], &kernel["types"])))
+                }),
+        )
+        .collect::<Map<_, _>>();
+    Value::Object(fields)
+}
+
+fn shape(of: &Value, types: &Value) -> Value {
+    match of["kind"].as_str() {
+        Some("named") => types
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|named| named["name"] == of["name"])
+            .map_or(Value::Null, |named| shape(&named["definition"], types)),
+        Some("struct") => {
+            let fields = of["fields"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|field| {
+                    let name = field["name"].as_str()?;
+                    Some((name.to_owned(), shape(&field["type"], types)))
+                })
+                .collect::<Map<_, _>>();
+            json!(["struct", fields])
+        }
+        Some("map") => json!(["map", shape(&of["value"], types)]),
+        Some("set" | "seq") => json!(["list", shape(&of["item"], types)]),
+        Some("relation") => json!(["list", ["list", null]]),
+        // The wire tags the payload only when it is an Option itself.
+        Some("option") if of["item"]["kind"] == "option" => {
+            json!(["some", shape(&of["item"], types)])
+        }
+        Some("option") => shape(&of["item"], types),
+        _ => Value::Null,
+    }
+}
+
 /// Fill `template`: its header from the source, its constants with `literal`.
 fn host(
     path: &str,
@@ -265,24 +425,38 @@ fn host(
     actions: &Value,
     literal: impl Fn(&Value) -> String,
 ) -> GeneratedFile {
-    let digest = input.document()["source"]["digest"]
-        .as_str()
-        .unwrap_or_default();
-    // In the order the slots appear in the template.
-    let content = fill(
+    write_host(
+        path,
         template,
+        input,
         &[
-            ("__SOURCE__", input.source_name().to_owned()),
-            ("__DIGEST__", digest.to_owned()),
             ("__KINDS__", literal(&json!(REJECTION_KINDS))),
             ("__SPEC__", literal(&json!(input.spec_name()))),
             ("__STATE__", literal(&json!(input.state_order()))),
             ("__ACTIONS__", literal(actions)),
         ],
-    );
+    )
+}
+
+/// Fill `template`: its header from the source, then `slots`, in the order they
+/// appear in the template.
+fn write_host(
+    path: &str,
+    template: &str,
+    input: &TestgenInput,
+    slots: &[(&str, String)],
+) -> GeneratedFile {
+    let digest = input.document()["source"]["digest"]
+        .as_str()
+        .unwrap_or_default();
+    let mut all = vec![
+        ("__SOURCE__", input.source_name().to_owned()),
+        ("__DIGEST__", digest.to_owned()),
+    ];
+    all.extend(slots.iter().cloned());
     GeneratedFile {
         path: path.to_owned(),
-        content,
+        content: fill(template, &all),
     }
 }
 

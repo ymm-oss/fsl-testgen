@@ -214,7 +214,7 @@ is not one.
 
 ## A process adapter
 
-`pytest` and `vitest` have a generated one (`--wire-host`). Write your own for
+The built-in targets have a generated one (`--wire-host`). Write your own for
 another language, or when the client is asynchronous. `fslc drive` starts the
 adapter as a process and exchanges one JSON object per line on stdin and stdout
 (`adapter-wire.v1`). Requests and answers alternate:

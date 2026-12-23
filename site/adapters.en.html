@@ -67,14 +67,16 @@ PYTHONPATH=. python3 -m pytest tests
 PYTHONPATH=. fslc drive ../stamps/stamps.fsl --depth 8 --adapter-cmd python3 tests/wire_host.py</code></pre>
 <p><code>python3</code> must be the Python that has pytest.</p>
 <h2 id="others">Swift, Kotlin, Dart, PHP</h2>
-<p>Replace <code>makeAdapter()</code> in the generated file with your implementation. It has the same shape as in TypeScript. To use <code>fslc drive</code>, <a href="#process">write the process yourself</a>.</p>
+<p>Replace <code>makeAdapter()</code> in the generated file with your implementation. It has the same shape as in TypeScript. With <code>--wire-host</code> the file that connects it to <code>fslc drive</code> is generated too.</p>
+<table><tr><th>Language</th><th>Before you run it</th><th><code>--adapter-cmd</code></th></tr><tr><td>Swift</td><td><code>swift build --build-tests</code></td><td><code>sh Tests/APPTests/wire_host.sh</code></td></tr><tr><td>Kotlin</td><td>compile the tests</td><td><code>java -cp CLASSPATH FslWireHost</code></td></tr><tr><td>Dart</td><td>nothing</td><td><code>dart test/wire_host.dart</code></td></tr><tr><td>PHP</td><td>nothing</td><td><code>php tests/wire_host.php</code></td></tr></table>
+<p><code>APPTests</code> is your test target, and <code>CLASSPATH</code> the runtime class path of the compiled tests. The repository says <a href="https://github.com/ymm-oss/fsl-testgen/blob/main/docs/WIRE-HOST.md#the-dart-kotlin-phpunit-and-swift-hosts">what each language needs</a>.</p>
 <h2 id="targets">Kinds of systems</h2>
 <h3>A database or a service</h3>
 <p>Start it once, and let <code>reset</code> restore the initial data. Fix the clock, random values and generated IDs. An asynchronous client cannot be connected to the generated suite directly: test the part you can call synchronously, or use only <code>fslc drive</code>.</p>
 <h3>A command-line tool</h3>
 <p>If the tool exits after each run, add one input at a time and run it on all of the inputs so far. Read the state in <code>observe</code> from that output.</p>
 <h2 id="process">Writing the process for fslc drive</h2>
-<p><code>fslc drive</code> starts the adapter as a separate process and exchanges one JSON object per line over standard input and output. It sends lines like these:</p>
+<p>The built-in targets generate this process. Write it yourself for another language, or for an asynchronous client. <code>fslc drive</code> starts the adapter as a separate process and exchanges one JSON object per line over standard input and output. It sends lines like these:</p>
 <pre><code>{"type":"hello","protocol":"adapter-wire.v1","schema_version":"1.0.0", …}
 {"type":"reset"}
 {"type":"step","action":"buy","params":{"c":0}}

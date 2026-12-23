@@ -1,0 +1,349 @@
+// Auto-generated adapter-wire.v1 host for FSL spec.
+// Source: __SOURCE__
+// Source digest: __DIGEST__
+//
+// Puts the adapter of ConformanceTests.swift (the suite generated with this
+// file) on adapter-wire.v1, so that `fslc drive` drives the same adapter the
+// suite tests. Build the tests, then start wire_host.sh next to this file:
+//
+//     swift build --build-tests
+//     fslc drive SPEC --adapter-cmd sh Tests/APPTests/wire_host.sh
+//
+// There is nothing to edit here: wire makeAdapter() in the suite. Only a test
+// target can call it, so the host is a test of that target. `swift test` skips
+// it; wire_host.sh runs it alone and connects it to its own stdin and stdout.
+//
+// It reads one request per line, calls the adapter, and writes one response per
+// line. It judges nothing; `fslc drive` does. What the in-language contract
+// leaves open, the host fills in:
+//
+// - reset: a new makeAdapter(), then its reset(), as every generated test
+//   starts; answered {"ok":true}.
+// - step: a StepResult whose `ok` is false is a rejection. It is sent with its
+//   `kind` when that is one of the wire's rejection kinds, and without one
+//   otherwise. Anything else, nil included, is answered {"ok":true}: if the spec
+//   rejects that step, drive reports unexpected_accept, so a missing guard still
+//   fails.
+// - observe: the dictionary is sent as it is. The host adds no state field and
+//   drops none; drive reports a missing or an extra one as protocol_violation.
+// - An observation that is not made of the values the suite compares is answered
+//   with an error. A trap (fatalError, an index out of range) ends the host, and
+//   drive reports adapter_crash. Anything written to stdout goes to stderr.
+// - hello: the host refuses a session at another protocol version, for another
+//   spec, or for a spec whose state fields or actions are not the ones this
+//   file was generated for. Regenerate the suite and the host together. Every
+//   other request before a successful hello is answered with an error.
+import Testing
+#if canImport(Darwin)
+import Darwin
+#elseif canImport(Musl)
+import Musl
+#else
+import Glibc
+#endif
+
+@Test(.enabled(if: FSLWireHost.directory != nil, "started by wire_host.sh for fslc drive"))
+func fslWireHost() throws {
+    var host = FSLWireHost()
+    try host.serve(directory: try #require(FSLWireHost.directory))
+}
+
+private struct FSLWireHost {
+    static let protocolName = "adapter-wire.v1"
+    static let schemaVersion = "1.0.0"
+    static let rejectionKinds: [String] = __KINDS__
+    static let spec = __SPEC__
+    static let state: [String] = __STATE__
+    static let actions: [(String, [String])] = __ACTIONS__
+
+    /// Where wire_host.sh made the two pipes; nil in an ordinary test run.
+    static var directory: String? {
+        getenv("FSL_WIRE_HOST").map { String(cString: $0) }
+    }
+
+    struct Refusal: Error {
+        let message: String
+        init(_ message: String) { self.message = message }
+    }
+
+    var greeted = false
+    var adapter: (any Adapter)? // of the last successful reset
+
+    /// End this process when wire_host.sh is gone. `swift test` runs the tests in
+    /// a process group of their own, so drive, which stops the adapter command
+    /// after a timeout, does not reach an adapter that hangs in here.
+    static func endWithTheScript() {
+        #if canImport(Glibc)
+        var thread = pthread_t()
+        #else
+        var thread: pthread_t?
+        #endif
+        pthread_create(&thread, nil, { _ in
+            guard let script = getenv("FSL_WIRE_HOST_PID").flatMap({ pid_t(String(cString: $0)) })
+            else { return nil }
+            while kill(script, 0) == 0 || errno != ESRCH { usleep(200_000) }
+            if let directory = FSLWireHost.directory {
+                for name in ["requests", "responses", "started"] { unlink(directory + "/" + name) }
+                rmdir(directory)
+            }
+            _exit(1)
+        }, nil)
+    }
+
+    mutating func serve(directory: String) throws {
+        Self.endWithTheScript()
+        guard let requests = fopen(directory + "/requests", "r"),
+            let responses = fopen(directory + "/responses", "w")
+        else { throw Refusal("cannot open the pipes in \(directory)") }
+        fclose(fopen(directory + "/started", "w")) // tells wire_host.sh to wait for the last response
+        defer {
+            fclose(responses)
+            fclose(requests)
+        }
+        var line: UnsafeMutablePointer<CChar>?
+        var capacity = 0
+        defer { free(line) }
+        while true {
+            let length = getline(&line, &capacity, requests)
+            guard length > 0, let line else { return }
+            let bytes = UnsafeRawBufferPointer(start: line, count: length)
+            var response: [String: Any]
+            do {
+                var reader = JSON(bytes: Array(bytes))
+                guard let request = try reader.document() as? [String: Any] else {
+                    throw Refusal("a request is a JSON object")
+                }
+                if request["type"] as? String == "bye" { return }
+                response = try answer(request)
+            } catch let refusal as Refusal {
+                response = Self.error(refusal.message)
+            }
+            let text = try Self.json(response, "response") + "\n"
+            guard fputs(text, responses) >= 0, fflush(responses) == 0 else { return }
+        }
+    }
+
+    static func error(_ message: String) -> [String: Any] {
+        ["error": ["message": message] as [String: Any]]
+    }
+
+    mutating func answer(_ request: [String: Any]) throws -> [String: Any] {
+        let kind = request["type"] as? String ?? ""
+        if kind == "hello" {
+            greeted = false
+            adapter = nil
+            let response = hello(request)
+            greeted = response["type"] != nil
+            return response
+        }
+        guard greeted else { throw Refusal("\(kind) before a successful hello") }
+        if kind == "reset" {
+            adapter = nil
+            let made: any Adapter
+            do {
+                made = try makeAdapter()
+            } catch {
+                let text = String(describing: error)
+                throw Refusal(text.contains("adapter not wired") ? text : "adapter not wired: \(text)")
+            }
+            made.reset()
+            adapter = made
+            return ["ok": true]
+        }
+        guard kind == "step" || kind == "observe" else { throw Refusal("unknown request type \(kind)") }
+        guard let adapter else { throw Refusal("\(kind) before a successful reset") }
+        if kind == "observe" {
+            let state = adapter.observe()
+            _ = try Self.json(state, "state") // a value JSON does not have is this request's error
+            return ["state": state]
+        }
+        guard let action = request["action"] as? String, let params = request["params"] as? [String: Any] else {
+            throw Refusal("a step has an action and params")
+        }
+        guard let result = adapter.step(action, params), !result.ok else { return ["ok": true] }
+        if let kind = result.kind, Self.rejectionKinds.contains(kind) { return ["ok": false, "kind": kind] }
+        return ["ok": false]
+    }
+
+    func hello(_ request: [String: Any]) -> [String: Any] {
+        let name = request["protocol"] as? String ?? "?"
+        let version = request["schema_version"] as? String ?? "?"
+        guard name == Self.protocolName, version == Self.schemaVersion else {
+            return Self.error(
+                "this host speaks \(Self.protocolName) \(Self.schemaVersion) only, not \(name) \(version)")
+        }
+        let spec = request["spec"] as? String ?? "?"
+        guard spec == Self.spec else {
+            return Self.error("this host was generated for the spec \(Self.spec), not \(spec)")
+        }
+        let strings = { (value: Any?) in (value as? [Any] ?? []).map { $0 as? String ?? "?" } }
+        let actions = (request["actions"] as? [Any] ?? []).map { item in
+            let action = item as? [String: Any] ?? [:]
+            return (action["name"] as? String ?? "?", strings(action["params"]))
+        }
+        guard Set(actions.map(\.0)).count == actions.count else {
+            return Self.error("hello names an action twice")
+        }
+        let sets = { (list: [(String, [String])]) in
+            Dictionary(uniqueKeysWithValues: list.map { ($0.0, Set($0.1)) })
+        }
+        guard Set(strings(request["state"])) == Set(Self.state), sets(actions) == sets(Self.actions) else {
+            return Self.error(
+                "the spec \(Self.spec) has other state fields or actions than this host was "
+                    + "generated for: regenerate the suite and the host")
+        }
+        return ["type": "hello", "protocol": Self.protocolName, "schema_version": Self.schemaVersion]
+    }
+
+    /// `value` as JSON: the values of the suite's fslEqual, and no others.
+    static func json(_ value: Any, _ path: String) throws -> String {
+        switch value {
+        case is FSLNull: return "null"
+        case let value as Bool: return value ? "true" : "false"
+        case let value as Int: return String(value)
+        case let value as Double where value.isFinite: return String(describing: value)
+        case let value as String: return quoted(value)
+        case let value as [Any]:
+            return "[" + (try value.enumerated().map { try json($1, "\(path)[\($0)]") }).joined(separator: ",") + "]"
+        case let value as [String: Any]:
+            return "{" + (try value.map { "\(quoted($0)):\(try json($1, "\(path).\($0)"))" }).joined(separator: ",")
+                + "}"
+        case let value as Double: throw Refusal("observe(): \(path) is \(value), not a JSON value")
+        default: throw Refusal("observe(): \(path) is of type \(type(of: value)), not a JSON value")
+        }
+    }
+
+    static func quoted(_ value: String) -> String {
+        var text = "\""
+        for unit in value.utf16 {
+            switch unit {
+            case 0x22, 0x5C: text += "\\" + String(UnicodeScalar(UInt8(unit)))
+            case 0x20...0x7E: text.unicodeScalars.append(UnicodeScalar(UInt8(unit)))
+            default:
+                let digits = String(unit, radix: 16)
+                text += "\\u" + String(repeating: "0", count: 4 - digits.count) + digits
+            }
+        }
+        return text + "\""
+    }
+
+    /// A JSON reader that gives the values the suite's literals have. The suite
+    /// does not need Foundation, so the host does not either.
+    struct JSON {
+        let bytes: [UInt8]
+        var at = 0
+
+        init(bytes: [UInt8]) { self.bytes = bytes }
+
+        mutating func document() throws -> Any {
+            let all = try value()
+            guard next() == nil else { throw unexpected() }
+            return all
+        }
+
+        func unexpected() -> Refusal { Refusal("not a JSON line: unexpected text at byte \(at)") }
+
+        /// The next byte that is not white space, left in place.
+        mutating func next() -> UInt8? {
+            while at < bytes.count, [0x20, 0x09, 0x0A, 0x0D].contains(bytes[at]) { at += 1 }
+            return at < bytes.count ? bytes[at] : nil
+        }
+
+        mutating func take(_ text: StaticString) throws {
+            _ = next()
+            let count = text.utf8CodeUnitCount
+            let expected = UnsafeBufferPointer(start: text.utf8Start, count: count)
+            guard at + count <= bytes.count, bytes[at..<at + count].elementsEqual(expected) else {
+                throw unexpected()
+            }
+            at += count
+        }
+
+        mutating func value() throws -> Any {
+            switch next() {
+            case UInt8(ascii: "{"):
+                var object: [String: Any] = [:]
+                try members("{", "}", UInt8(ascii: "}")) { reader in
+                    let key = try reader.string()
+                    try reader.take(":")
+                    object[key] = try reader.value()
+                }
+                return object
+            case UInt8(ascii: "["):
+                var array: [Any] = []
+                try members("[", "]", UInt8(ascii: "]")) { array.append(try $0.value()) }
+                return array
+            case UInt8(ascii: "\""): return try string()
+            case UInt8(ascii: "t"):
+                try take("true")
+                return true
+            case UInt8(ascii: "f"):
+                try take("false")
+                return false
+            case UInt8(ascii: "n"):
+                try take("null")
+                return FSLNull.instance
+            default: return try number()
+            }
+        }
+
+        mutating func members(
+            _ open: StaticString, _ close: StaticString, _ end: UInt8, _ member: (inout JSON) throws -> Void
+        ) throws {
+            try take(open)
+            if next() != end {
+                try member(&self)
+                while next() != end {
+                    try take(",")
+                    try member(&self)
+                }
+            }
+            try take(close)
+        }
+
+        mutating func string() throws -> String {
+            try take("\"")
+            var units: [UInt8] = []
+            var escaped: [UInt16] = [] // pending \u units: a surrogate pair is two of them
+            func flush() -> [UInt8] { Array(String(decoding: escaped, as: UTF16.self).utf8) }
+            while at < bytes.count {
+                let byte = bytes[at]
+                at += 1
+                if byte == UInt8(ascii: "\\"), at < bytes.count, bytes[at] == UInt8(ascii: "u") {
+                    guard at + 5 <= bytes.count,
+                        let unit = UInt16(String(decoding: bytes[at + 1..<at + 5], as: UTF8.self), radix: 16)
+                    else { throw unexpected() }
+                    escaped.append(unit)
+                    at += 5
+                    continue
+                }
+                units += flush()
+                escaped = []
+                if byte == UInt8(ascii: "\"") { return String(decoding: units, as: UTF8.self) }
+                guard byte == UInt8(ascii: "\\"), at < bytes.count else {
+                    units.append(byte)
+                    continue
+                }
+                switch bytes[at] {
+                case UInt8(ascii: "b"): units.append(0x08)
+                case UInt8(ascii: "f"): units.append(0x0C)
+                case UInt8(ascii: "n"): units.append(0x0A)
+                case UInt8(ascii: "r"): units.append(0x0D)
+                case UInt8(ascii: "t"): units.append(0x09)
+                case let same: units.append(same)
+                }
+                at += 1
+            }
+            throw unexpected()
+        }
+
+        mutating func number() throws -> Any {
+            let start = at
+            while at < bytes.count, Array("+-.0123456789Ee".utf8).contains(bytes[at]) { at += 1 }
+            let digits = String(decoding: bytes[start..<at], as: UTF8.self)
+            if let integer = Int(digits) { return integer }
+            guard let double = Double(digits) else { throw unexpected() }
+            return double
+        }
+    }
+}
